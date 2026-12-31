@@ -4,7 +4,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from .features import AREAS, FEATURES, add_vehicle_features, model_frame, request_to_record, TRAINED_GAP_DAYS
+from .features import AREAS, FEATURES, HISTORY, TRAINED_GAP_DAYS, add_vehicle_features, model_frame, request_to_record
 
 FEATURE_TEXT = {
     "age_years": lambda r: f"the car is {r['age_years']:.0f} years old",
@@ -54,6 +54,8 @@ class Predictor:
                 break
             if feature in ("make", "model") and record[feature] not in self.encoders["categories"][feature]:
                 continue        # a name the model does not know is not a reason it can give
+            if feature in HISTORY and not record.get("has_history"):
+                continue        # without a previous test these columns are empty, not zero
             if feature.startswith(("prev_adv_", "prev_fail_")):
                 kind, area = feature.split("_")[1], feature.split("_", 2)[2]
                 noun = "advisory notes" if kind == "adv" else "failure items"

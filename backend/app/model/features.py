@@ -1,8 +1,10 @@
 """Feature definitions shared by the training notebook and the API.
 
 The notebook fits the encoders on the training data and stores them next to
-the model. The API rebuilds exactly the same columns from a single request, so
-the model never sees a differently prepared input in production.
+the model, and the API builds the same columns from a single request with the
+functions below. One column is not prepared identically: a missing engine size
+was filled per make and model in the training month, and is filled with the
+overall training median here (see section 10 of the notebook).
 """
 
 from datetime import date

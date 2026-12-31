@@ -92,3 +92,8 @@ def test_make_and_model_accept_names_only(client):
     for good in ("Mercedes-Benz", "Land Rover", "Citroën", "MG", "3 Series", "C4 Picasso (7 seats)"):
         field = "model" if any(c.isdigit() or c == "(" for c in good) else "make"
         assert client.post("/predict", json={"vehicle": {**VEHICLE, field: good}}).status_code == 200, good
+
+
+def test_without_a_previous_test_no_factor_mentions_the_last_mot(client):
+    body = client.post("/predict", json={"vehicle": {**VEHICLE, "make": "Toyota", "model": "Yaris"}}).json()
+    assert all("last MOT" not in factor["description"] for factor in body["factors"])

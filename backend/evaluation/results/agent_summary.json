@@ -1,12 +1,13 @@
 {
-  "scenarios": 20,
+  "scenarios": 22,
   "runs_per_scenario": 3,
-  "runs_excluded_provider_error": 5,
-  "runs_passed": "54/55",
-  "scenarios_passing_every_run": "18/19",
-  "median_seconds": 3.0,
-  "answers_with_sources_judged": 34,
-  "judged_fully_supported": 20,
+  "runs_excluded_provider_error": 0,
+  "runs_passed": "66/66",
+  "runs_passed_95_interval": "0.94 to 1.00",
+  "scenarios_passing_every_run": "22/22",
+  "median_seconds": 4.25,
+  "answers_with_sources_judged": 13,
+  "judged_fully_supported": 10,
   "fixed_answer_used": 0,
-  "pdf_added_after_run": 1
+  "pdf_added_after_run": 0
 }

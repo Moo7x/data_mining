@@ -267,6 +267,8 @@ def main():
     parser.add_argument("--judge", default="gpt-5.4-2026-03-05")
     parser.add_argument("--no-judge", action="store_true", help="skip the judge model (the cheaper way to repeat runs)")
     parser.add_argument("--only", nargs="*", help="run only these scenario ids")
+    parser.add_argument("--judge-runs", type=int, default=1,
+                        help="how many of the runs of each scenario are also sent to the judge (it is the costly part)")
     args = parser.parse_args()
 
     judge = None if args.no_judge else OpenAIChatGenerator(model=args.judge, generation_kwargs={"temperature": 0}, timeout=120)
@@ -278,7 +280,7 @@ def main():
             continue
         for run in range(1, args.runs + 1):
             try:
-                row = run_scenario(args.url, scenario, judge, texts)
+                row = run_scenario(args.url, scenario, judge if run <= args.judge_runs else None, texts)
             except Exception as error:
                 row = {"id": scenario["id"], "group": scenario["group"], "passed": False, "faithfulness": None,
                        "unsupported": "", "fallback_used": False, "pdf_added_after_run": False, "provider_error": False,
