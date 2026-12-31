@@ -1,0 +1,22 @@
+split_level,chunks,embedding,method,hit@1,hit@3,hit@5,MRR
+2,212,-,BM25,0.472,0.694,0.806,0.594
+2,212,all-MiniLM-L6-v2,dense,0.75,0.861,0.944,0.82
+2,212,all-MiniLM-L6-v2,hybrid (RRF),0.639,0.861,0.889,0.738
+2,212,bge-small-en-v1.5,dense,0.861,0.917,0.917,0.889
+2,212,bge-small-en-v1.5,hybrid (RRF),0.694,0.889,0.889,0.778
+2,212,bge-base-en-v1.5,dense,0.806,0.917,0.944,0.862
+2,212,bge-base-en-v1.5,hybrid (RRF),0.694,0.861,0.889,0.771
+3,280,-,BM25,0.472,0.722,0.833,0.599
+3,280,all-MiniLM-L6-v2,dense,0.583,0.889,0.972,0.734
+3,280,all-MiniLM-L6-v2,hybrid (RRF),0.556,0.861,0.944,0.709
+3,280,bge-small-en-v1.5,dense,0.722,0.944,0.944,0.829
+3,280,bge-small-en-v1.5,hybrid (RRF),0.639,0.917,0.944,0.769
+3,280,bge-base-en-v1.5,dense,0.722,0.889,0.917,0.808
+3,280,bge-base-en-v1.5,hybrid (RRF),0.639,0.889,0.917,0.757
+4,309,-,BM25,0.417,0.667,0.75,0.543
+4,309,all-MiniLM-L6-v2,dense,0.528,0.861,0.889,0.674
+4,309,all-MiniLM-L6-v2,hybrid (RRF),0.5,0.778,0.833,0.639
+4,309,bge-small-en-v1.5,dense,0.667,0.861,0.861,0.759
+4,309,bge-small-en-v1.5,hybrid (RRF),0.556,0.806,0.833,0.674
+4,309,bge-base-en-v1.5,dense,0.667,0.806,0.861,0.743
+4,309,bge-base-en-v1.5,hybrid (RRF),0.583,0.778,0.833,0.685

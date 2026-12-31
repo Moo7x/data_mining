@@ -1,0 +1,21 @@
+{
+  "description": "Questions written after the glossary was fixed and never used to adjust the pipeline. They check that the glossary expansion helps beyond the questions it was designed on.",
+  "questions": [
+    {"id": "h01", "question": "Do my indicators have to flash at a certain speed?", "expected": ["4.4.4"]},
+    {"id": "h02", "question": "I fitted blue tinted headlight bulbs. Is that allowed?", "expected": ["4.1.4"]},
+    {"id": "h03", "question": "Is a cracked number plate a fail?", "expected": ["0.1"]},
+    {"id": "h04", "question": "Are bald tyres an automatic fail?", "expected": ["5.2.3"]},
+    {"id": "h05", "question": "My exhaust is blowing. Will it pass?", "expected": ["6.1.2", "8.1.1"]},
+    {"id": "h06", "question": "The steering wheel has some free play before the wheels turn. Is that checked?", "expected": ["2.3"]},
+    {"id": "h07", "question": "The driver's seat will not lock in position. Does that matter?", "expected": ["6.2.5"]},
+    {"id": "h08", "question": "Does the tester look at the spare tyre?", "expected": ["5.2.3"]},
+    {"id": "h09", "question": "The power steering warning light is on. Is that a fail?", "expected": ["2.6", "2.1.5"]},
+    {"id": "h10", "question": "One reversing light is not working. Will the car fail?", "expected": ["4.6.1"]},
+    {"id": "h11", "question": "The car pulls to one side when I brake. How is that tested?", "expected": ["1.2.1", "1.2.2"]},
+    {"id": "h12", "question": "The brake pedal feels spongy. Is that a reason to fail?", "expected": ["1.1.2", "1.1.10"]},
+    {"id": "h13", "question": "My car passed but it is badly rusted underneath. How long do I have to complain?", "expected": ["Time limits", "Appeal if your vehicle passed"]},
+    {"id": "h14", "question": "I took the car away to fix it. Do I pay again when I bring it back within a week?", "expected": ["Taking it back for a retest within 10 working days", "Taking it back for a retest the next working day"]},
+    {"id": "h15", "question": "Do I get a paper certificate when the car passes?", "expected": ["Passing the MOT"]},
+    {"id": "h16", "question": "Are the hazard lights tested?", "expected": ["4.4.1", "4.4.2"]}
+  ]
+}

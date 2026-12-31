@@ -1,0 +1,3 @@
+setting,hit@1,hit@3,hit@5,MRR,missed
+question as typed,0.722,0.944,0.972,0.832,['q26']
+with glossary expansion,0.806,1.0,1.0,0.898,[]

@@ -1,0 +1,10 @@
+{
+  "scenarios": 20,
+  "runs_per_scenario": 3,
+  "runs_passed": "60/60",
+  "scenarios_passing_every_run": "20/20",
+  "median_seconds": 5.75,
+  "answers_with_sources_judged": 39,
+  "judged_fully_supported": 9,
+  "pdf_added_after_run": 0
+}
