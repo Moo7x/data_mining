@@ -162,7 +162,7 @@ Evaluation: 20 scenarios, each run three times. See `backend/evaluation/results/
 
 ```
 cd backend
-python -m pytest tests -q                              # 40 unit tests
+python -m pytest tests -q                              # 46 unit tests
 python -m evaluation.compare_retrievers                # retrieval set-ups
 python -m evaluation.evaluate_rag                      # answers, needs the API key
 python -m evaluation.evaluate_agent --runs 3           # agent, needs the running system

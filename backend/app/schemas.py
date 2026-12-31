@@ -41,8 +41,9 @@ class PreviousTest(BaseModel):
     result: Literal["pass", "fail"]
     test_date: Optional[date] = None
     mileage: Optional[int] = Field(default=None, gt=0, lt=500_000)
-    advisories: Optional[int] = Field(default=None, ge=0, le=50, description="Number of advisory notes")
-    advisory_areas: list[Area] = Field(default_factory=list, description="One entry per advisory note")
+    advisories: Optional[int] = Field(default=None, ge=0, le=50,
+                                      description="Number of advisory notes, if more than the areas listed")
+    advisory_areas: list[Area] = Field(default_factory=list, description="One entry per advisory note; empty means none")
     failed_areas: list[Area] = Field(default_factory=list, description="One entry per failure item")
     minor_defects: int = Field(default=0, ge=0, le=50)
 

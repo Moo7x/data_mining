@@ -103,14 +103,22 @@ def request_to_record(vehicle, previous=None, today=None):
         "has_history": 0,
     }
     if previous:
+        # In the training data every car with a previous test has all of these columns filled.
+        # What the user leaves out is therefore given the value it most plausibly has, never left
+        # empty: counts follow the areas listed, a failed test has at least one failure item, and
+        # the last test is taken to be a year ago with the car's usual yearly mileage in between.
         advisories = previous.get("advisory_areas") or []
         failures = previous.get("failed_areas") or []
+        failed = previous["result"] == "fail"
+        age_years = max((record["test_date"] - record["first_use_date"]).days / 365.25, 0.5)
         record.update({
             "has_history": 1,
-            "prev_fail": int(previous["result"] == "fail"),
-            "prev_n_adv": previous.get("advisories", len(advisories)),
-            "prev_n_fail": previous.get("failures", len(failures)),
-            "prev_n_minor": previous.get("minor_defects", 0),
+            "prev_fail": int(failed),
+            "prev_n_adv": max(previous.get("advisories") or 0, len(advisories)),
+            "prev_n_fail": max(len(failures), int(failed)),
+            "prev_n_minor": previous.get("minor_defects") or 0,
+            "days_since_prev": 365,
+            "miles_since_prev": round(vehicle["mileage"] / age_years),
         })
         if previous.get("test_date"):
             record["days_since_prev"] = (record["test_date"] - pd.Timestamp(previous["test_date"])).days
