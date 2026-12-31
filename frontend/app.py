@@ -25,6 +25,15 @@ def api_post(path, payload, timeout=180):
     return requests.post(f"{API_URL}{path}", json=payload, timeout=timeout)
 
 
+def failure_message(response):
+    """The API's own explanation when it has one (rate limit, model unavailable), otherwise the status."""
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        detail = None
+    return detail if isinstance(detail, str) else f"The request could not be completed (HTTP {response.status_code})."
+
+
 @st.cache_data(ttl=60)
 def service_status():
     try:
@@ -126,15 +135,18 @@ def send_to_agent(message):
         try:
             with st.spinner("Working on it..."):
                 response = api_post("/agent", {"message": message, "session_id": st.session_state.get("session_id")})
-            response.raise_for_status()
-            reply = response.json()
-            st.session_state.session_id = reply["session_id"]
-            show_reply(reply)
+            if response.status_code == 200:
+                reply = response.json()
+                st.session_state.session_id = reply["session_id"]
+                show_reply(reply)
+            else:
+                reply = {"answer": failure_message(response)}
+                st.error(reply["answer"])
         except requests.exceptions.ConnectionError:
             reply = {"answer": OFFLINE}
             st.error(OFFLINE)
-        except requests.exceptions.RequestException as error:
-            reply = {"answer": f"The request failed: {error}"}
+        except requests.exceptions.RequestException:
+            reply = {"answer": "The request took too long. Please try again."}
             st.error(reply["answer"])
     st.session_state.messages.append({"role": "assistant", "content": reply})
 
@@ -213,9 +225,13 @@ with ask:
     if st.button("Ask") and question:
         try:
             with st.spinner("Searching the manual..."):
-                result = api_post("/ask", {"question": question}).json()
-            (st.write if result["answered"] else st.warning)(result["answer"])
-            show_sources(result["sources"])
+                response = api_post("/ask", {"question": question})
+            if response.status_code == 200:
+                result = response.json()
+                (st.write if result["answered"] else st.warning)(result["answer"])
+                show_sources(result["sources"])
+            else:
+                st.error(failure_message(response))
         except requests.exceptions.ConnectionError:
             st.error(OFFLINE)
 

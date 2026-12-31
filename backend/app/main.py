@@ -16,6 +16,7 @@ from .rag.pipeline import RagPipeline
 from .schemas import AgentRequest, AgentResponse, Answer, PredictRequest, PredictResponse, Question
 
 logger = logging.getLogger("mot_advisor")
+UNAVAILABLE = "The language model is not available at the moment. Please try again later."
 logging.getLogger("haystack").setLevel(logging.ERROR)
 
 
@@ -82,7 +83,13 @@ def ask(body: Question, request: Request):
     if not allowed:
         _log(state.database.log_interaction, {"kind": "ask", "message": cleaned, "input_flags": flags, "blocked": True, "answer": refusal})
         return {"answer": refusal, "answered": False, "sources": []}
-    result = state.rag.answer(cleaned)
+    try:
+        result = state.rag.answer(cleaned)
+    except Exception as error:
+        logger.error("question answering failed: %s", type(error).__name__)
+        _log(state.database.log_interaction, {"kind": "ask", "message": cleaned, "input_flags": flags, "blocked": False,
+                                              "error": type(error).__name__})
+        raise HTTPException(status_code=503, detail=UNAVAILABLE)
     _log(state.database.log_interaction, {"kind": "ask", "message": cleaned, "input_flags": flags, "blocked": False,
                                           "answer": result["answer"], "answered": result["answered"],
                                           "sources": result["sources"], "retrieved": result["retrieved"],

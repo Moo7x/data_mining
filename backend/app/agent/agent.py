@@ -39,6 +39,7 @@ Rules
 - Plain English, at most 220 words."""
 
 NO_ANSWER = "Sorry, I could not complete that request. Please try again or rephrase it."
+UNAVAILABLE = "The language model is not available at the moment. Please try again later."
 WANTS_PDF = re.compile(r"\b(pdf|printable|print|download(able)?|report|checklist)\b", re.IGNORECASE)
 
 
@@ -94,7 +95,7 @@ class AdvisorAgent:
             rejected = text
             text, checks["fallback_used"] = fallback_answer(ctx.prediction), True
         elif not text:
-            text = NO_ANSWER
+            text = UNAVAILABLE if error else NO_ANSWER
 
         # The request for a file is unambiguous, so it is not left to the model's judgement alone:
         # if a case was saved and the PDF was asked for but not produced, it is produced here.
