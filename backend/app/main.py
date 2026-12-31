@@ -6,7 +6,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 
 from .actions.documents import build_checklist_pdf, build_reminder_ics
@@ -21,6 +21,8 @@ from .schemas import AgentRequest, AgentResponse, Answer, PredictRequest, Predic
 
 logger = logging.getLogger("mot_advisor")
 UNAVAILABLE = "The language model is not available at the moment. Please try again later."
+LIMITS = {429: {"description": "Too many requests from this client in the last minute"},
+          503: {"description": "The language model is unavailable, or the daily token budget is used up"}}
 logging.getLogger("haystack").setLevel(logging.ERROR)
 
 
@@ -54,6 +56,7 @@ def _log(action, *args, **kwargs):
 
 @app.get("/health", tags=["service"])
 def health(request: Request):
+    """Whether the model is loaded, how many passages are indexed and whether the database answers."""
     state = request.app.state
     return {
         "status": "ok",
@@ -80,7 +83,7 @@ def predict(body: PredictRequest, request: Request):
 
 
 @app.post("/ask", response_model=Answer, tags=["question answering"],
-          dependencies=[Depends(rate_limit), Depends(within_budget)])
+          dependencies=[Depends(rate_limit), Depends(within_budget)], responses=LIMITS)
 def ask(body: Question, request: Request):
     """Answer a question about the MOT from the inspection manual and GOV.UK guidance, with sources."""
     state = request.app.state
@@ -103,13 +106,13 @@ def ask(body: Question, request: Request):
 
 
 @app.post("/agent", response_model=AgentResponse, tags=["agent"],
-          dependencies=[Depends(rate_limit), Depends(within_budget)])
+          dependencies=[Depends(rate_limit), Depends(within_budget)], responses=LIMITS)
 def agent(body: AgentRequest, request: Request):
     """Send a request to the agent. It decides which tools to call and returns the answer with its evidence."""
     return request.app.state.agent.run(body.message, body.session_id)
 
 
-@app.post("/agent/stream", tags=["agent"], dependencies=[Depends(rate_limit), Depends(within_budget)])
+@app.post("/agent/stream", tags=["agent"], dependencies=[Depends(rate_limit), Depends(within_budget)], responses=LIMITS)
 def agent_stream(body: AgentRequest, request: Request):
     """The same request as /agent, answered as a stream of JSON lines: one `step` line each time
     the agent starts a tool, then one `result` line holding the /agent response."""
@@ -151,13 +154,14 @@ def stats(request: Request):
 
 
 @app.get("/cases", tags=["cases"])
-def list_cases(request: Request, limit: int = 20):
-    """Cases saved by the agent, most recent first."""
-    return request.app.state.database.recent_cases(min(limit, 100))
+def list_cases(request: Request, limit: int = Query(default=20, ge=1, le=100)):
+    """Cases saved by the agent, most recent first. All users of one installation share them."""
+    return request.app.state.database.recent_cases(limit)
 
 
 @app.get("/cases/{case_id}", tags=["cases"])
 def get_case(case_id: str, request: Request):
+    """One saved case: the car, the prediction, the checklist and its sources."""
     case = request.app.state.database.get_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail="case not found")
@@ -179,6 +183,7 @@ def checklist_pdf(case_id: str, request: Request):
 
 @app.get("/cases/{case_id}/reminder.ics", tags=["cases"])
 def reminder_ics(case_id: str, request: Request):
+    """The calendar reminder of a saved case as an .ics file."""
     case = request.app.state.database.get_case(case_id)
     reminder = (case or {}).get("reminder")
     if not reminder:

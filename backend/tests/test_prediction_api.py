@@ -58,3 +58,29 @@ def test_unknown_make_and_model_still_get_a_prediction(client):
 ])
 def test_invalid_input_is_rejected(client, change):
     assert client.post("/predict", json={"vehicle": dict(VEHICLE, **change)}).status_code == 422
+
+
+def test_previous_test_must_fit_the_vehicle(client):
+    def status(previous):
+        return client.post("/predict", json={"vehicle": VEHICLE, "previous_test": previous}).status_code
+
+    assert status({"result": "pass", "mileage": 75000, "test_date": "2024-10-10"}) == 200
+    assert status({"result": "pass", "mileage": 300000}) == 422                    # more than the car has now
+    assert status({"result": "pass", "test_date": "2026-01-01"}) == 422            # after this test
+    assert status({"result": "pass", "test_date": "2010-01-01"}) == 422            # before first registration
+    assert status({"result": "pass", "failed_areas": ["brakes"]}) == 422           # a pass has no failure items
+
+
+def test_unknown_make_is_reported_and_not_given_as_a_reason(client):
+    vehicle = {**VEHICLE, "make": "Zorvex", "model": "Blaster"}
+    body = client.post("/predict", json={"vehicle": vehicle}).json()
+    assert any("ZORVEX" in note for note in body["notes"])
+    assert all(factor["feature"] not in ("make", "model") for factor in body["factors"])
+
+
+def test_a_last_test_long_ago_is_treated_as_a_year_ago_and_said_so(client):
+    recent = client.post("/predict", json={"vehicle": VEHICLE, "previous_test": {"result": "pass"}}).json()
+    old = client.post("/predict", json={"vehicle": VEHICLE,
+                                        "previous_test": {"result": "pass", "test_date": "2019-10-01"}}).json()
+    assert old["fail_probability"] == recent["fail_probability"]
+    assert any("year ago" in note for note in old["notes"]) and not recent["notes"]

@@ -4,7 +4,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from .features import AREAS, FEATURES, add_vehicle_features, model_frame, request_to_record
+from .features import AREAS, FEATURES, add_vehicle_features, model_frame, request_to_record, TRAINED_GAP_DAYS
 
 FEATURE_TEXT = {
     "age_years": lambda r: f"the car is {r['age_years']:.0f} years old",
@@ -52,6 +52,8 @@ class Predictor:
         for feature, value in ranked:
             if abs(value) < 0.02 or len(factors) == limit:
                 break
+            if feature in ("make", "model") and record[feature] not in self.encoders["categories"][feature]:
+                continue        # a name the model does not know is not a reason it can give
             if feature.startswith(("prev_adv_", "prev_fail_")):
                 kind, area = feature.split("_")[1], feature.split("_", 2)[2]
                 noun = "advisory notes" if kind == "adv" else "failure items"
@@ -60,6 +62,18 @@ class Predictor:
                 text = FEATURE_TEXT[feature](record)
             factors.append({"feature": feature, "description": text, "effect": "raises" if value > 0 else "lowers"})
         return factors
+
+    def _notes(self, record, previous):
+        notes = []
+        unknown = [name for name in ("make", "model") if record[name] not in self.encoders["categories"][name]]
+        if unknown:
+            names = " and ".join(f"the {name} {record[name]}" for name in unknown)
+            notes.append(f"The data has too few tests of {names}, so the estimate rests on age, mileage and fuel.")
+        if previous and previous.get("test_date"):
+            days = (record["test_date"] - pd.Timestamp(previous["test_date"])).days
+            if not TRAINED_GAP_DAYS[0] <= days <= TRAINED_GAP_DAYS[1]:
+                notes.append("The last MOT was not about a year before this test; the model treats it as a test from a year ago.")
+        return notes
 
     def predict(self, vehicle, previous=None):
         record = request_to_record(vehicle, previous)
@@ -81,10 +95,12 @@ class Predictor:
 
         return {
             "fail_probability": round(probability, 3),
+            # the band follows the figure the user sees, so a displayed 15% is never labelled "low"
             "risk_band": self._band(round(probability, 2)),
             "average_fail_rate": round(self.encoders["prior"], 3),
             "problem_areas": areas,
             "factors": self._factors(X, record),
             "used_previous_test": bool(previous),
+            "notes": self._notes(record, previous),
             "model_version": self.info["version"],
         }

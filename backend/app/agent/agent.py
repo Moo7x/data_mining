@@ -26,6 +26,7 @@ Tools
 - save_case, create_checklist_pdf, create_mot_reminder: actions that store the advice or create a file for the user.
 
 How to handle a request
+0. You only deal with the MOT test and with preparing a car for it. If the request is about anything else (a poem, a story, code, a translation, general knowledge, another kind of advice), reply in one sentence that you can only help with the MOT test, call no tool and stop.
 1. Advice about a particular car needs its make, model, fuel, date or year of first registration and mileage. Use details given earlier in the conversation. If one of these is still missing, ask for it and stop. Never guess vehicle details.
 2. Call predict_mot_risk once. Then call search_mot_manual, passing the area, for the three areas with the highest probability and for any other area the user says had advisories or failures at the last MOT.
 3. Call save_case with a checklist of concrete checks taken from the retrieved passages, each item starting with the passage id.
@@ -93,14 +94,22 @@ class AdvisorAgent:
         if not allowed:
             response = {"answer": refusal, "session_id": session_id, "blocked": True, "prediction": None, "sources": [],
                         "actions": [], "tools_used": [], "checks": {"input_flags": flags}}
-            self.database.log_interaction({**record, "blocked": True, "answer": refusal,
-                                           "seconds": round(time.time() - started, 2)})
+            try:
+                self.database.log_interaction({**record, "blocked": True, "answer": refusal,
+                                               "seconds": round(time.time() - started, 2)})
+            except Exception:
+                logger.warning("could not write the interaction to the database")
             return response
 
         ctx = RequestContext(on_step=on_step)
         usage = {"prompt_tokens": 0, "completion_tokens": 0}
+        try:
+            past = self.database.history(session_id)
+        except Exception:
+            logger.warning("could not read the conversation history; answering without it")
+            past = []
         history = [ChatMessage.from_user(m["text"]) if m["role"] == "user" else ChatMessage.from_assistant(m["text"])
-                   for m in self.database.history(session_id)]
+                   for m in past]
         tools_used, error = [], None
         try:
             result = self._agent(ctx).run(messages=history + [ChatMessage.from_user(cleaned)])
@@ -154,10 +163,14 @@ class AdvisorAgent:
         response = {"answer": text, "session_id": session_id, "blocked": False, "vehicle": ctx.vehicle,
                     "prediction": ctx.prediction, "sources": sources, "actions": ctx.actions, "tools_used": tools_used, "checks": checks}
 
-        self.database.append_messages(session_id, [{"role": "user", "text": cleaned}, {"role": "assistant", "text": text}])
-        self.database.log_interaction({**record, "blocked": False, "answer": text, "tools_used": tools_used,
-                                       "prediction": ctx.prediction, "vehicle": ctx.vehicle, "actions": ctx.actions,
-                                       "sources": sources, "checks": checks, "error": error, "rejected_answer": rejected,
-                                       "usage": usage,
-                                       "seconds": round(time.time() - started, 2)})
+        # a database failure at this point must not lose the answer that is already written
+        try:
+            self.database.append_messages(session_id, [{"role": "user", "text": cleaned}, {"role": "assistant", "text": text}])
+            self.database.log_interaction({**record, "blocked": False, "answer": text, "tools_used": tools_used,
+                                           "prediction": ctx.prediction, "vehicle": ctx.vehicle, "actions": ctx.actions,
+                                           "sources": sources, "checks": checks, "error": error, "rejected_answer": rejected,
+                                           "usage": usage,
+                                           "seconds": round(time.time() - started, 2)})
+        except Exception:
+            logger.warning("could not write the interaction to the database")
         return response

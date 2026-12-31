@@ -21,7 +21,7 @@ from ..schemas import PredictRequest
 
 AREA_CHAPTERS = {"lamps": ["4"], "suspension": ["5"], "tyres": ["5"], "brakes": ["1"], "visibility": ["3"],
                  "body": ["6", "A"], "emissions": ["8"], "steering": ["2"]}
-PASSAGE_CHARS = 1400
+PASSAGE_CHARS = 2500      # longer than the longest chunk, so no passage reaches the model cut short
 
 
 @dataclass
@@ -120,6 +120,7 @@ def build_tools(ctx, rag, database, predict_url):
                                            "typical_for_all_cars": f"{a['typical']:.0%}"} for a in top],
             "main_factors": [f"{f['description']} ({f['effect']} the risk)" for f in ctx.prediction["factors"]],
             "used_previous_test": ctx.prediction["used_previous_test"],
+            "notes_to_pass_on_to_the_user": ctx.prediction.get("notes", []),
         })
 
     @tool
@@ -207,6 +208,3 @@ def build_tools(ctx, rag, database, predict_url):
 
     return [predict_mot_risk, search_mot_manual, save_case, create_checklist_pdf, create_mot_reminder]
 
-
-def area_labels():
-    return {key: value["label"] for key, value in AREAS.items()}

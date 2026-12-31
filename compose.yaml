@@ -2,6 +2,9 @@
 services:
   mongo:
     image: mongo:7
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME:-motadvisor}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:?Set MONGO_PASSWORD in the .env file}
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -15,7 +18,7 @@ services:
     image: moon7x/mot-advisor-api:1.0
     env_file: .env                      # OPENAI_API_KEY, read at run time
     environment:
-      - MONGO_URL=mongodb://mongo:27017
+      - MONGO_URL=mongodb://${MONGO_USERNAME:-motadvisor}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
     ports:
       - "8000:8000"
     depends_on:

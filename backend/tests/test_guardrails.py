@@ -66,3 +66,19 @@ def test_unknown_citations_are_removed():
 def test_fallback_answer_uses_model_figures():
     text = fallback_answer(PREDICTION)
     assert "40%" in text and "28%" in text and "lamps (21%)" in text
+
+
+def test_a_percentage_quoted_in_a_retrieved_passage_is_allowed():
+    from app.agent.guardrails import check_output
+    prediction = {"fail_probability": 0.30, "average_fail_rate": 0.28, "problem_areas": []}
+    sources = {"S1": {"text": "The parking brake must reach an efficiency of 16%."}}
+    _, checks = check_output("The chance is 30%. The parking brake must reach 16% [S1].", prediction, sources)
+    assert checks["numbers_match_model"]
+    _, checks = check_output("The chance is 30%. The parking brake must reach 25% [S1].", prediction, sources)
+    assert checks["stray_percentages"] == [25.0]
+
+
+def test_registration_numbers_are_masked_in_any_case():
+    from app.agent.guardrails import screen_input
+    _, cleaned, flags, _ = screen_input("my car ab12 cde is a 2012 Nissan Qashqai")
+    assert "ab12" not in cleaned and "masked_registration" in flags

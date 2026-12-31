@@ -52,6 +52,23 @@ class PredictRequest(BaseModel):
     vehicle: Vehicle
     previous_test: Optional[PreviousTest] = None
 
+    @model_validator(mode="after")
+    def previous_test_fits_the_vehicle(self):
+        previous = self.previous_test
+        if previous is None:
+            return self
+        if previous.result == "pass" and previous.failed_areas:
+            raise ValueError("previous_test: failed_areas can only be given when the result is fail")
+        reference = self.vehicle.test_date or date.today()
+        if previous.test_date is not None:
+            if previous.test_date >= reference:
+                raise ValueError("previous_test: test_date must be before the date of this test")
+            if previous.test_date < self.vehicle.first_use_date:
+                raise ValueError("previous_test: test_date is before the car was first registered")
+        if previous.mileage is not None and previous.mileage > self.vehicle.mileage:
+            raise ValueError("previous_test: mileage is higher than the current mileage")
+        return self
+
 
 class AreaRisk(BaseModel):
     area: Area
@@ -74,11 +91,13 @@ class PredictResponse(BaseModel):
     problem_areas: list[AreaRisk]
     factors: list[Factor]
     used_previous_test: bool
+    notes: list[str] = Field(default_factory=list, description="Things about this request that limit the estimate")
     model_version: str
 
 
 class Question(BaseModel):
-    question: str = Field(min_length=1, max_length=600, examples=["What is the minimum tyre tread depth?"])
+    # the size limit here only bounds the payload; the friendlier length check is in guardrails.screen_input
+    question: str = Field(min_length=1, max_length=2000, examples=["What is the minimum tyre tread depth?"])
 
 
 class Source(BaseModel):

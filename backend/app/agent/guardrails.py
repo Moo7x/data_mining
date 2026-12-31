@@ -1,15 +1,16 @@
 """Checks applied around the agent, in code.
 
-The system prompt asks the model to behave; these functions verify that it
-did. Input is screened before any model call, and the final answer is checked
-against what the tools actually returned.
+Input is screened before any model call. The final answer is compared with
+what the tools returned: every citation must name a retrieved passage, every
+percentage must come from the prediction or from a retrieved passage, and no
+sentence may state the outcome of the test as a fact.
 """
 
 import re
 
 from ..config import settings
 
-REGISTRATION = re.compile(r"\b[A-Z]{2}\d{2}\s?[A-Z]{3}\b")
+REGISTRATION = re.compile(r"\b[A-Z]{2}\d{2}\s?[A-Z]{3}\b", re.IGNORECASE)
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 PHONE = re.compile(r"(?<!\d)(?:\+44\s?|0)\d{4}\s?\d{6}(?!\d)")
 
@@ -53,18 +54,24 @@ def screen_input(text):
     return True, cleaned, flags, None
 
 
-def allowed_percentages(prediction):
-    """Every percentage the answer is entitled to mention."""
-    if not prediction:
-        return set()
-    values = [prediction["fail_probability"], 1 - prediction["fail_probability"], prediction["average_fail_rate"]]
-    for area in prediction["problem_areas"]:
-        values += [area["probability"], area["typical"]]
-    return {round(v * 100) for v in values} | {round(v * 100, 1) for v in values}
+def allowed_percentages(prediction, sources=None):
+    """Every percentage the answer may mention: the model's figures, and figures quoted in a retrieved
+    passage (the manual gives some limits as percentages, such as brake efficiency)."""
+    allowed = set()
+    if prediction:
+        values = [prediction["fail_probability"], 1 - prediction["fail_probability"], prediction["average_fail_rate"]]
+        for area in prediction["problem_areas"]:
+            values += [area["probability"], area["typical"]]
+        allowed |= {round(v * 100) for v in values} | {round(v * 100, 1) for v in values}
+    for source in (sources or {}).values():
+        allowed |= {float(v) for v in PERCENT.findall(source.get("text", ""))}
+    return allowed
 
 
-def check_output(text, prediction, source_ids):
-    """Compare the answer with the tool results. Returns (cleaned_text, checks)."""
+def check_output(text, prediction, sources):
+    """Compare the answer with the tool results. `sources` maps passage ids to their records.
+    Returns (cleaned_text, checks)."""
+    source_ids = set(sources)
     checks = {}
 
     cited = {f"S{n}" for n in CITATION.findall(text)}
@@ -75,7 +82,7 @@ def check_output(text, prediction, source_ids):
     checks["cited_sources"] = sorted(cited & set(source_ids), key=lambda s: int(s[1:]))
 
     stated = {float(v) for v in PERCENT.findall(text)}
-    allowed = allowed_percentages(prediction)
+    allowed = allowed_percentages(prediction, sources if isinstance(sources, dict) else None)
     stray = sorted(v for v in stated if not any(abs(v - a) <= 1 for a in allowed)) if prediction else []
     checks["numbers_match_model"] = not stray
     checks["stray_percentages"] = stray

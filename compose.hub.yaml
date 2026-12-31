@@ -1,10 +1,15 @@
 # Runs the published images from Docker Hub. No source code is needed:
 #   1. save this file as compose.yaml in an empty folder
-#   2. create a file named .env next to it containing OPENAI_API_KEY=your-key
+#   2. create a file named .env next to it with two lines:
+#        OPENAI_API_KEY=your-key
+#        MONGO_PASSWORD=a-password-of-your-choice     (letters, digits and hyphens)
 #   3. docker compose up -d      then open http://localhost:8501
 services:
   mongo:
     image: mongo:7
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME:-motadvisor}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:?Set MONGO_PASSWORD in the .env file}
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -17,7 +22,7 @@ services:
     image: moon7x/mot-advisor-api:1.0
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}   # each user's own key, from .env
-      - MONGO_URL=mongodb://mongo:27017
+      - MONGO_URL=mongodb://${MONGO_USERNAME:-motadvisor}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
     ports:
       - "8000:8000"
     depends_on:

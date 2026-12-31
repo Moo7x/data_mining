@@ -88,6 +88,9 @@ def model_frame(df, encoders):
     return X[FEATURES]
 
 
+TRAINED_GAP_DAYS = (300, 430)   # the training pairs lie between 336 and 394 days apart
+
+
 def request_to_record(vehicle, previous=None, today=None):
     """Flatten an API request into one raw row with the training column names."""
     test_date = vehicle.get("test_date") or today or date.today()
@@ -121,9 +124,13 @@ def request_to_record(vehicle, previous=None, today=None):
             "miles_since_prev": round(vehicle["mileage"] / age_years),
         })
         if previous.get("test_date"):
-            record["days_since_prev"] = (record["test_date"] - pd.Timestamp(previous["test_date"])).days
+            days = (record["test_date"] - pd.Timestamp(previous["test_date"])).days
+            # the model only saw tests about a year apart; any other gap is treated as a year
+            record["days_since_prev"] = days if TRAINED_GAP_DAYS[0] <= days <= TRAINED_GAP_DAYS[1] else 365
         if previous.get("mileage") is not None:
-            record["miles_since_prev"] = vehicle["mileage"] - previous["mileage"]
+            gap = vehicle["mileage"] - previous["mileage"]
+            # same rule as in training (notebook section 9): an implausible gap is left empty
+            record["miles_since_prev"] = gap if 0 <= gap <= 100_000 else float("nan")
         for area in AREAS:
             record[f"prev_adv_{area}"] = advisories.count(area)
             record[f"prev_fail_{area}"] = failures.count(area)
