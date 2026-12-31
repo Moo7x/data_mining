@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MOT Advisor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1b3b'/%3E%3Cpath d='M9 16.5l4.5 4.5 9-10' fill='none' stroke='%23ff7a1a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="MOT Advisor, start page">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>
+      <span>MOT Advisor</span>
+    </a>
+    <nav class="topbar-actions">
+      <button class="ghost" id="open-cases" type="button">Saved cases <span class="count" id="cases-count" hidden></span></button>
+      <button class="ghost" id="open-about" type="button">How it works</button>
+      <span class="status" id="status" title="Service status"><i></i><span>Connecting</span></span>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- The car: form before an estimate, dial and diagram after it -->
+    <section class="stage" id="stage" aria-label="Your car">
+      <div class="stage-head">
+        <div>
+          <p class="eyebrow" id="stage-eyebrow">Your car</p>
+          <h2 id="stage-title">Tell me what you drive</h2>
+          <p class="stage-sub" id="stage-sub">The estimate uses past MOT results of cars like yours.</p>
+        </div>
+        <button class="chip-button" id="edit-car" type="button" hidden>Change car</button>
+      </div>
+
+      <div class="instruments">
+      <div class="dial-wrap" id="dial-wrap" hidden>
+        <svg class="dial" viewBox="0 0 240 150" role="img" aria-labelledby="dial-label">
+          <title id="dial-label">Estimated chance of failing the first attempt</title>
+          <path class="dial-band low" d="" id="arc-low"/>
+          <path class="dial-band medium" d="" id="arc-medium"/>
+          <path class="dial-band high" d="" id="arc-high"/>
+          <path class="dial-value" d="" id="arc-value"/>
+          <g id="typical-tick"><line x1="0" y1="0" x2="0" y2="0"/><text></text></g>
+          <text class="dial-number" x="120" y="112" id="dial-number">0</text>
+          <text class="dial-unit" x="120" y="134">in 100 fail first time</text>
+        </svg>
+      </div>
+
+      <div class="car-wrap">
+        <svg class="car" id="car" viewBox="0 0 300 580" role="img" aria-label="Top view of a car. Highlighted parts are the areas most likely to fail.">
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" class="grid-line"/></pattern>
+          </defs>
+          <g class="zone" data-area="suspension">
+            <path d="M66 122L94 130M66 156L94 148M234 122L206 130M234 156L206 148M66 412L94 420M66 446L94 438M234 412L206 420M234 446L206 438"/>
+          </g>
+          <g class="zone" data-area="tyres">
+            <rect x="40" y="106" width="24" height="66" rx="9"/><rect x="236" y="106" width="24" height="66" rx="9"/>
+            <rect x="40" y="396" width="24" height="66" rx="9"/><rect x="236" y="396" width="24" height="66" rx="9"/>
+          </g>
+          <g class="zone" data-area="body">
+            <path d="M82 62Q150 22 218 62L232 150L236 426Q232 528 150 544Q68 528 64 426L68 150Z"/>
+            <path class="detail" d="M76 190V400M224 190V400"/>
+            <ellipse cx="57" cy="196" rx="9" ry="5"/><ellipse cx="243" cy="196" rx="9" ry="5"/>
+          </g>
+          <g class="zone" data-area="visibility">
+            <path d="M92 172Q150 146 208 172L199 222Q150 206 101 222Z"/>
+            <path class="detail" d="M118 216L150 178M158 216L190 178"/>
+            <path d="M101 414Q150 428 199 414L205 452Q150 470 95 452Z"/>
+          </g>
+          <g class="zone" data-area="brakes">
+            <circle cx="80" cy="139" r="10"/><circle cx="220" cy="139" r="10"/>
+            <circle cx="80" cy="429" r="10"/><circle cx="220" cy="429" r="10"/>
+          </g>
+          <g class="zone" data-area="lamps">
+            <path d="M88 66Q100 52 122 50L120 62Q104 64 94 74Z"/><path d="M212 66Q200 52 178 50L180 62Q196 64 206 74Z"/>
+            <rect x="84" y="524" width="38" height="9" rx="4"/><rect x="178" y="524" width="38" height="9" rx="4"/>
+          </g>
+          <g class="zone" data-area="steering">
+            <circle cx="118" cy="262" r="16"/><path class="detail" d="M102 262H134M118 262V278"/>
+            <path class="detail" d="M118 246V232"/>
+          </g>
+          <g class="zone" data-area="emissions">
+            <rect x="192" y="540" width="14" height="20" rx="5"/>
+            <circle class="detail" cx="199" cy="568" r="4"/><circle class="detail" cx="207" cy="574" r="2.5"/>
+          </g>
+          <g id="callouts"></g>
+        </svg>
+      </div>
+      </div>
+      <div class="dial-meta" id="dial-meta" hidden>
+        <span class="band" id="band-chip"></span>
+        <span class="typical" id="typical-text"></span>
+      </div>
+      <p class="car-legend" id="car-legend" hidden><i class="lv above"></i>above a typical car <i class="lv about"></i>about typical <i class="lv below"></i>below typical</p>
+
+      <ul class="areas" id="areas" hidden></ul>
+      <p class="factors" id="factors" hidden></p>
+
+      <form class="car-form" id="car-form" novalidate>
+        <div class="row">
+          <label>Make<input name="make" value="Ford" maxlength="40" required></label>
+          <label>Model<input name="model" value="Fiesta" maxlength="60" required></label>
+        </div>
+        <fieldset>
+          <legend>Fuel</legend>
+          <div class="segmented" data-name="fuel">
+            <button type="button" class="on">Petrol</button><button type="button">Diesel</button><button type="button">Hybrid</button><button type="button">Electric</button><button type="button">Other</button>
+          </div>
+        </fieldset>
+        <div class="row">
+          <label>First registered<input name="first_use_date" type="date" value="2014-03-01" required></label>
+          <label>Mileage<input name="mileage" type="number" min="1" max="499999" step="1" value="82000" inputmode="numeric" required></label>
+        </div>
+        <fieldset>
+          <legend>Last MOT <span class="optional">(optional)</span></legend>
+          <div class="segmented" data-name="previous">
+            <button type="button" class="on">Not known</button><button type="button">Passed</button><button type="button">Failed</button>
+          </div>
+        </fieldset>
+        <label class="wide"><span>MOT date <span class="optional">(optional)</span></span><input name="test_date" type="date"></label>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="primary" type="submit" data-mode="advice">Get advice and a checklist</button>
+          <button class="secondary" type="submit" data-mode="estimate">Estimate only</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- The conversation -->
+    <section class="chat" aria-label="Advisor">
+      <div class="thread" id="thread">
+        <div class="welcome" id="welcome">
+          <p class="eyebrow">Before your MOT</p>
+          <h1>How likely is your car to fail, and what will the tester check?</h1>
+          <p class="lead">Describe the car or fill in the panel on the left. You get an estimate from 2.4 million real test results, the checks that matter for your car quoted from the official inspection manual, and a checklist you can keep.</p>
+          <div class="suggestions" id="suggestions"></div>
+          <div class="how">
+            <div><b><i>1</i>Estimate</b>A model trained on real MOT results gives the chance of failing and ranks eight areas of the car.</div>
+            <div><b><i>2</i>Rules</b>The official manual is searched for the areas that matter for your car, and each point names its section.</div>
+            <div><b><i>3</i>Checklist</b>You get a list to tick off, a PDF to print and a reminder for your calendar.</div>
+          </div>
+        </div>
+      </div>
+      <form class="composer" id="composer">
+        <textarea id="prompt" rows="1" maxlength="600" placeholder="Describe your car, or ask about the MOT test" aria-label="Message"></textarea>
+        <button class="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <p class="fineprint">An estimate from past results of similar cars. It is not an inspection of your car. A student project, not an official DVSA service.</p>
+    </section>
+  </main>
+
+  <aside class="drawer" id="cases-drawer" aria-label="Saved cases" hidden>
+    <div class="drawer-head"><h2>Saved cases</h2><button class="icon" data-close type="button" aria-label="Close">&times;</button></div>
+    <p class="drawer-note">Checklists the advisor saved. Everyone using this installation sees the same list.</p>
+    <div class="drawer-body" id="cases-list"></div>
+  </aside>
+
+  <aside class="drawer" id="sources-drawer" aria-label="Sources" hidden>
+    <div class="drawer-head"><h2>Sources</h2><button class="icon" data-close type="button" aria-label="Close">&times;</button></div>
+    <p class="drawer-note">Passages of the official documents this answer relies on. Each opens on GOV.UK.</p>
+    <div class="drawer-body" id="sources-list"></div>
+  </aside>
+
+  <div class="modal" id="about-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
+      <button class="icon" data-close type="button" aria-label="Close">&times;</button>
+      <h2 id="about-title">How it works</h2>
+      <div id="about-body"></div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

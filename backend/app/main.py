@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
 from .actions.documents import build_checklist_pdf, build_reminder_ics
@@ -44,6 +45,11 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+# The page runs in the browser and is served from another origin, so that origin is allowed explicitly.
+app.add_middleware(CORSMiddleware, allow_origins=list(settings.frontend_origins), allow_methods=["GET", "POST"],
+                   allow_headers=["Content-Type"], expose_headers=["Content-Disposition", "Retry-After"])
 
 
 def _log(action, *args, **kwargs):

@@ -29,7 +29,7 @@ services:
     build: ./frontend
     image: moon7x/mot-advisor-web:1.0
     environment:
-      - API_URL=http://backend:8000     # "backend" is the service name
+      - API_PUBLIC_URL=http://localhost:8000   # where the browser reaches the API
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:

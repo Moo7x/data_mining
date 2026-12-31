@@ -32,6 +32,9 @@ class Settings:
     requests_per_minute: int = int(os.getenv("REQUESTS_PER_MINUTE", "30"))
     # Tokens the language model may use per day (UTC); 0 switches the limit off. Prices are per
     # million tokens and are only used to show an estimated cost in /stats.
+    # Browser origins allowed to call the API (the web page is served by another container).
+    frontend_origins: tuple = tuple(o.strip() for o in os.getenv(
+        "FRONTEND_ORIGINS", "http://localhost:8501,http://127.0.0.1:8501").split(",") if o.strip())
     daily_token_budget: int = int(os.getenv("DAILY_TOKEN_BUDGET", "2000000"))
     price_input: float = float(os.getenv("PRICE_INPUT_PER_MTOK", "0.75"))
     price_output: float = float(os.getenv("PRICE_OUTPUT_PER_MTOK", "4.50"))
