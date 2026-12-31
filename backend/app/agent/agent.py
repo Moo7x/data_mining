@@ -4,14 +4,17 @@ import logging
 import re
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from haystack.components.agents import Agent
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
 
 from ..config import settings
+from ..rag.pipeline import make_generator
 from .guardrails import check_output, fallback_answer, screen_input
 from .tools import RequestContext, build_tools, create_pdf_for_case
+from .verify import verify_answer, verify_checklist
 
 logger = logging.getLogger("mot_advisor.agent")
 
@@ -43,6 +46,11 @@ UNAVAILABLE = "The language model is not available at the moment. Please try aga
 WANTS_PDF = re.compile(r"\b(pdf|printable|print|download(able)?|report|checklist)\b", re.IGNORECASE)
 
 
+def _add_usage(total, usage):
+    for key in ("prompt_tokens", "completion_tokens"):
+        total[key] += int((usage or {}).get(key) or 0)
+
+
 class AdvisorAgent:
     def __init__(self, rag, database, predict_url):
         self.rag = rag
@@ -59,7 +67,24 @@ class AdvisorAgent:
                      # actions depend on each other (a PDF needs a saved case), so tools run one at a time
                      tool_concurrency_limit=1)
 
-    def run(self, message, session_id=None):
+    def _verify(self, ctx, draft, cited, usage):
+        """Check the answer and the saved checklist against the cited passages, in parallel."""
+        generator = make_generator()
+        case = self.database.get_case(ctx.case_id) if ctx.case_id else None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            answer_job = pool.submit(verify_answer, generator, draft, ctx.sources, cited)
+            checklist_job = pool.submit(verify_checklist, generator, case["checklist"], ctx.sources) if case else None
+            text, answer_usage = answer_job.result()
+            _add_usage(usage, answer_usage)
+            removed = 0
+            if checklist_job:
+                items, removed, checklist_usage = checklist_job.result()
+                _add_usage(usage, checklist_usage)
+                if items != case["checklist"]:
+                    self.database.update_case(ctx.case_id, {"checklist": items})
+        return text, removed
+
+    def run(self, message, session_id=None, on_step=None):
         started = time.time()
         session_id = session_id or uuid.uuid4().hex
         allowed, cleaned, flags, refusal = screen_input(message)
@@ -72,19 +97,36 @@ class AdvisorAgent:
                                            "seconds": round(time.time() - started, 2)})
             return response
 
-        ctx = RequestContext()
+        ctx = RequestContext(on_step=on_step)
+        usage = {"prompt_tokens": 0, "completion_tokens": 0}
         history = [ChatMessage.from_user(m["text"]) if m["role"] == "user" else ChatMessage.from_assistant(m["text"])
                    for m in self.database.history(session_id)]
         tools_used, error = [], None
         try:
             result = self._agent(ctx).run(messages=history + [ChatMessage.from_user(cleaned)])
             tools_used = [call.tool_name for msg in result["messages"] for call in msg.tool_calls]
+            for msg in result["messages"]:
+                _add_usage(usage, msg.meta.get("usage"))
             text = (result["last_message"].text or "").strip()
         except Exception as exc:
             logger.exception("agent run failed")
             error, text = f"{type(exc).__name__}: {exc}"[:300], ""
 
         text, checks = check_output(text, ctx.prediction, ctx.sources)
+        if settings.verify_answers and not error and checks["cited_sources"]:
+            ctx.step("verify", "Checking the answer against the cited passages")
+            try:
+                verified, removed = self._verify(ctx, text, checks["cited_sources"], usage)
+                verified, verified_checks = check_output(verified, ctx.prediction, ctx.sources)
+                # the rewritten answer is used only if it still passes every check and still cites its sources
+                if (verified_checks["numbers_match_model"] and verified_checks["no_pass_promise"]
+                        and verified_checks["cited_sources"]):
+                    text, checks = verified, verified_checks
+                    checks["answer_verified"] = True
+                checks["checklist_items_removed"] = removed
+            except Exception:
+                logger.exception("verification failed; the unverified answer is returned")
+                checks["answer_verified"] = False
         checks["input_flags"] = flags
         if error:
             # only the kind of failure is returned to the client, never its details
@@ -108,7 +150,7 @@ class AdvisorAgent:
                 logger.exception("could not create the PDF after the run")
                 error = error or f"{type(exc).__name__}: {exc}"[:300]
 
-        sources = [{k: v for k, v in ctx.sources[s].items() if k != "chunk_id"} for s in checks["cited_sources"]]
+        sources = [{k: v for k, v in ctx.sources[s].items() if k not in ("chunk_id", "text")} for s in checks["cited_sources"]]
         response = {"answer": text, "session_id": session_id, "blocked": False, "vehicle": ctx.vehicle,
                     "prediction": ctx.prediction, "sources": sources, "actions": ctx.actions, "tools_used": tools_used, "checks": checks}
 
@@ -116,5 +158,6 @@ class AdvisorAgent:
         self.database.log_interaction({**record, "blocked": False, "answer": text, "tools_used": tools_used,
                                        "prediction": ctx.prediction, "vehicle": ctx.vehicle, "actions": ctx.actions,
                                        "sources": sources, "checks": checks, "error": error, "rejected_answer": rejected,
+                                       "usage": usage,
                                        "seconds": round(time.time() - started, 2)})
         return response

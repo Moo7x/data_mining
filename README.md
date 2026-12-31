@@ -69,6 +69,7 @@ All settings are environment variables. Only the key is required.
 | `RAG_TOP_K` | `8` | Passages retrieved for a question |
 | `RAG_VERIFY` | `true` | Second pass that removes statements the cited passages do not support |
 | `REQUESTS_PER_MINUTE` | `30` | Limit per client on `/ask` and `/agent` |
+| `DAILY_TOKEN_BUDGET` | `2000000` | Tokens the language model may use per day; `0` switches the limit off |
 
 ## API
 
@@ -79,7 +80,8 @@ All settings are environment variables. Only the key is required.
 | `POST /predict` | Failure probability, risk band, likely problem areas, main factors |
 | `POST /ask` | Answer from the MOT documents with numbered sources, or a refusal |
 | `POST /agent` | One turn of the advisor; returns the answer, tools used, sources, actions and checks |
-| `GET /stats` | Counts of logged requests, blocked inputs, tool calls, mean response time |
+| `POST /agent/stream` | The same request as a stream of JSON lines: one line per step while the agent works, then the result |
+| `GET /stats` | Counts of logged requests, blocked inputs, tool calls, mean response time, tokens used and estimated cost |
 | `GET /cases`, `GET /cases/{id}` | Saved cases |
 | `GET /cases/{id}/checklist.pdf`, `GET /cases/{id}/reminder.ics` | Files created by the agent |
 
@@ -154,7 +156,9 @@ Checks that run in code, outside the language model:
 
 - Input: length limit, block of instruction-override attempts, masking of registration plates, emails and phone numbers before anything is stored or sent.
 - Output: every percentage in the answer must match the model's output, every citation must point to a passage that was retrieved, and the answer must not promise a pass. If a check fails, a fixed answer built from the tool results is returned and the rejected text is logged.
+- Verification: one further call rewrites the answer and the saved checklist so that each line keeps only what its cited passage supports. The rewritten answer is used only if it still passes the checks above.
 - Tools run one at a time, and the number of steps is limited.
+- Cost: every request logs the tokens it used, and the service refuses further language model calls once the daily budget is reached.
 
 Evaluation: 20 scenarios, each run three times. See `backend/evaluation/results/agent_summary.json`.
 
@@ -162,7 +166,7 @@ Evaluation: 20 scenarios, each run three times. See `backend/evaluation/results/
 
 ```
 cd backend
-python -m pytest tests -q                              # 46 unit tests
+python -m pytest tests -q                              # 53 unit tests
 python -m evaluation.compare_retrievers                # retrieval set-ups
 python -m evaluation.evaluate_rag                      # answers, needs the API key
 python -m evaluation.evaluate_agent --runs 3           # agent, needs the running system

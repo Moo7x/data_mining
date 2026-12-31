@@ -1,16 +1,20 @@
+import json
 import logging
 import os
+import queue
+import threading
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 
 from .actions.documents import build_checklist_pdf, build_reminder_ics
 from .agent.agent import AdvisorAgent
 from .agent.guardrails import screen_input
 from .config import settings
 from .db.mongo import Database
-from .limits import rate_limit
+from .limits import rate_limit, within_budget
 from .model.predictor import Predictor
 from .rag.pipeline import RagPipeline
 from .schemas import AgentRequest, AgentResponse, Answer, PredictRequest, PredictResponse, Question
@@ -75,7 +79,8 @@ def predict(body: PredictRequest, request: Request):
     return result
 
 
-@app.post("/ask", response_model=Answer, tags=["question answering"], dependencies=[Depends(rate_limit)])
+@app.post("/ask", response_model=Answer, tags=["question answering"],
+          dependencies=[Depends(rate_limit), Depends(within_budget)])
 def ask(body: Question, request: Request):
     """Answer a question about the MOT from the inspection manual and GOV.UK guidance, with sources."""
     state = request.app.state
@@ -97,16 +102,52 @@ def ask(body: Question, request: Request):
     return result
 
 
-@app.post("/agent", response_model=AgentResponse, tags=["agent"], dependencies=[Depends(rate_limit)])
+@app.post("/agent", response_model=AgentResponse, tags=["agent"],
+          dependencies=[Depends(rate_limit), Depends(within_budget)])
 def agent(body: AgentRequest, request: Request):
     """Send a request to the agent. It decides which tools to call and returns the answer with its evidence."""
     return request.app.state.agent.run(body.message, body.session_id)
 
 
+@app.post("/agent/stream", tags=["agent"], dependencies=[Depends(rate_limit), Depends(within_budget)])
+def agent_stream(body: AgentRequest, request: Request):
+    """The same request as /agent, answered as a stream of JSON lines: one `step` line each time
+    the agent starts a tool, then one `result` line holding the /agent response."""
+    advisor, events = request.app.state.agent, queue.Queue()
+
+    def work():
+        try:
+            result = advisor.run(body.message, body.session_id, on_step=lambda step: events.put({"type": "step", **step}))
+            events.put({"type": "result", "data": AgentResponse(**result).model_dump(mode="json")})
+        except Exception as error:
+            logger.error("agent stream failed: %s", type(error).__name__)
+            events.put({"type": "error", "detail": UNAVAILABLE})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def lines():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
 @app.get("/stats", tags=["service"])
 def stats(request: Request):
-    """Summary of what has been logged: requests, blocked inputs, tool use and response times."""
-    return request.app.state.database.stats()
+    """Summary of what has been logged: requests, blocked inputs, tool use, response times and token use."""
+    database = request.app.state.database
+    midnight = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def with_cost(usage):
+        cost = (usage["prompt_tokens"] * settings.price_input + usage["completion_tokens"] * settings.price_output) / 1e6
+        return {**usage, "estimated_cost_usd": round(cost, 4)}
+
+    return {**database.stats(),
+            "language_model": {"model": settings.chat_model, "all_time": with_cost(database.token_usage()),
+                               "today": with_cost(database.token_usage(since=midnight)),
+                               "daily_token_budget": settings.daily_token_budget}}
 
 
 @app.get("/cases", tags=["cases"])

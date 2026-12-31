@@ -9,7 +9,7 @@ tools themselves and not from the model's wording.
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Annotated, Optional
+from typing import Annotated, Callable, Optional
 
 import requests
 from haystack.tools import tool
@@ -32,6 +32,11 @@ class RequestContext:
     actions: list = field(default_factory=list)
     case_id: Optional[str] = None
     tool_calls: list = field(default_factory=list)
+    on_step: Optional[Callable] = None               # called with {"tool", "label"} when a tool starts
+
+    def step(self, tool_name, label):
+        if self.on_step:
+            self.on_step({"tool": tool_name, "label": label})
 
     def register(self, document):
         chunk_id = document.meta["chunk_id"]
@@ -46,6 +51,7 @@ class RequestContext:
             "title": meta["page_title"] if meta["source_type"] == "manual" else meta["source"],
             "section": meta["section"],
             "url": meta["url"],
+            "text": document.content[:PASSAGE_CHARS],     # what the agent was shown; used to verify its answer
         }
         return source_id
 
@@ -83,6 +89,7 @@ def build_tools(ctx, rag, database, predict_url):
     ) -> str:
         """Estimate the chance that a car fails its next MOT and rank the areas most likely to cause the failure.
         Needs make, model, fuel, first registration date and mileage. Do not call it with guessed values."""
+        ctx.step("predict_mot_risk", f"Estimating the risk for the {make} {model}".strip())
         body = {"vehicle": {"make": make, "model": model, "fuel": fuel, "first_use_date": first_use_date,
                             "mileage": mileage, "engine_cc": engine_cc, "postcode_area": postcode_area, "test_date": test_date}}
         if previous_result:
@@ -125,6 +132,7 @@ def build_tools(ctx, rag, database, predict_url):
         Cite these ids in the answer."""
         if area and area not in AREA_CHAPTERS:
             return f"Unknown area '{area}'. Allowed: {', '.join(AREA_CHAPTERS)}."
+        ctx.step("search_mot_manual", f"Searching the inspection manual: {AREAS[area]['label'].lower() if area else query[:60]}")
         if area:
             documents = rag.retrieve(query, top_k=3, chapters=AREA_CHAPTERS[area])
             documents += rag.retrieve(query, top_k=1, source_type="publication")
@@ -147,6 +155,7 @@ def build_tools(ctx, rag, database, predict_url):
         """Save the advice for this car as a case record. Requires a prediction made in this conversation turn."""
         if not ctx.prediction:
             return "Cannot save: call predict_mot_risk first."
+        ctx.step("save_case", "Saving the case")
         items = []
         for entry in checks[:15]:
             match = re.match(r"\s*\[?(S\d+)\]?\s*[:\-]\s*(.+)", entry, flags=re.DOTALL)
@@ -159,7 +168,8 @@ def build_tools(ctx, rag, database, predict_url):
             "vehicle": ctx.vehicle,
             "prediction": ctx.prediction,
             "checklist": items,
-            "sources": [source for source_id, source in ctx.sources.items() if source_id in cited],
+            "sources": [{k: v for k, v in source.items() if k not in ("chunk_id", "text")}
+                        for source_id, source in ctx.sources.items() if source_id in cited],
         })
         ctx.actions.append({"type": "case_saved", "case_id": ctx.case_id, "items": len(items)})
         return f"Saved as case {ctx.case_id} with {len(items)} checklist items."
@@ -170,6 +180,7 @@ def build_tools(ctx, rag, database, predict_url):
         printable or downloadable, a report or a PDF. Call save_case first."""
         if not ctx.case_id:
             return "Cannot create the PDF: call save_case first."
+        ctx.step("create_checklist_pdf", "Creating the checklist PDF")
         create_pdf_for_case(ctx, database)
         return f"PDF checklist created for case {ctx.case_id}."
 
@@ -181,6 +192,7 @@ def build_tools(ctx, rag, database, predict_url):
         """Create a calendar reminder (.ics file) ahead of the MOT date. Call save_case first."""
         if not ctx.case_id:
             return "Cannot create the reminder: call save_case first."
+        ctx.step("create_mot_reminder", "Creating the calendar reminder")
         days_before = max(1, min(days_before, 60))
         try:
             name = f"{ctx.vehicle['make']} {ctx.vehicle['model']}".title()

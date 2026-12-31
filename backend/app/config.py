@@ -30,6 +30,11 @@ class Settings:
     mongo_db: str = os.getenv("MONGO_DB", "mot_advisor")
 
     requests_per_minute: int = int(os.getenv("REQUESTS_PER_MINUTE", "30"))
+    # Tokens the language model may use per day (UTC); 0 switches the limit off. Prices are per
+    # million tokens and are only used to show an estimated cost in /stats.
+    daily_token_budget: int = int(os.getenv("DAILY_TOKEN_BUDGET", "2000000"))
+    price_input: float = float(os.getenv("PRICE_INPUT_PER_MTOK", "0.75"))
+    price_output: float = float(os.getenv("PRICE_OUTPUT_PER_MTOK", "4.50"))
     max_question_chars: int = 600
     max_agent_steps: int = 10
 

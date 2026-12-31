@@ -67,6 +67,16 @@ class Database:
         self.db.sessions.update_one({"session_id": session_id}, {"$push": {"messages": {"$each": stamped}},
                                                                  "$setOnInsert": {"created_at": _now()}}, upsert=True)
 
+    def token_usage(self, since=None):
+        """Tokens used by the language model, as logged with each request."""
+        match = {"usage.prompt_tokens": {"$exists": True}}
+        if since:
+            match["created_at"] = {"$gte": since}
+        rows = list(self.db.interactions.aggregate([{"$match": match}, {"$group": {
+            "_id": None, "prompt": {"$sum": "$usage.prompt_tokens"}, "completion": {"$sum": "$usage.completion_tokens"}}}]))
+        return {"prompt_tokens": rows[0]["prompt"], "completion_tokens": rows[0]["completion"]} if rows else \
+               {"prompt_tokens": 0, "completion_tokens": 0}
+
     def stats(self):
         totals = {name: self.db[name].estimated_document_count() for name in ("predictions", "interactions", "cases", "sessions")}
         by_kind = {row["_id"]: row for row in self.db.interactions.aggregate([{"$group": {
