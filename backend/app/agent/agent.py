@@ -85,6 +85,9 @@ class AdvisorAgent:
 
         text, checks = check_output(text, ctx.prediction, ctx.sources)
         checks["input_flags"] = flags
+        if error:
+            # only the kind of failure is returned to the client, never its details
+            checks["run_error"] = error.split(":")[0]
         failed_checks = not (checks["numbers_match_model"] and checks["no_pass_promise"])
         rejected = None
         if ctx.prediction and (failed_checks or not text):
