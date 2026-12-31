@@ -1,20 +1,42 @@
 [theme]
 base = "light"
-primaryColor = "#1257B0"
-backgroundColor = "#F4F6F8"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14202B"
-linkColor = "#1257B0"
-borderColor = "#D5DBE1"
-font = "'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', sans-serif"
-headingFont = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif"
-codeFont = "Consolas, 'SF Mono', Menlo, monospace"
-baseRadius = "6px"
+primaryColor = "#1d4ed8"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f8fafc"
+textColor = "#0f172a"
+linkColor = "#1d4ed8"
+borderColor = "#e2e8f0"
+codeBackgroundColor = "#f1f5f9"
 showWidgetBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseFontSize = 16
+baseFontWeight = 400
+headingFontSizes = ["30px", "22px", "18px", "16px", "14px", "12px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "2.4rem"
+metricValueFontWeight = 600
+paddingTop = "2.5rem"
+dataframeBorderColor = "#e2e8f0"
+dataframeHeaderBackgroundColor = "#f8fafc"
 
-[theme.sidebar]
-backgroundColor = "#E9EDF2"
-secondaryBackgroundColor = "#FFFFFF"
+# Status colours: dark text on a pale tint, always shown together with a word.
+greenColor = "#059669"
+greenBackgroundColor = "#ecfdf5"
+greenTextColor = "#065f46"
+orangeColor = "#d97706"
+orangeBackgroundColor = "#fffbeb"
+orangeTextColor = "#92400e"
+redColor = "#dc2626"
+redBackgroundColor = "#fef2f2"
+redTextColor = "#991b1b"
+blueColor = "#1d4ed8"
+blueBackgroundColor = "#eff6ff"
+blueTextColor = "#1e40af"
+grayColor = "#64748b"
+grayBackgroundColor = "#f1f5f9"
+grayTextColor = "#475569"
 
 [client]
 toolbarMode = "minimal"

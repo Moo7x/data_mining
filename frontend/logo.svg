@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="28" viewBox="0 0 150 28" role="img" aria-label="MOT Advisor">
+  <rect x="0" y="4" width="20" height="20" rx="5" fill="#1d4ed8"/>
+  <path d="M5.5 14.5l3.2 3.2 6-6.6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="28" y="19.5" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="600" fill="#0f172a">MOT Advisor</text>
+</svg>
