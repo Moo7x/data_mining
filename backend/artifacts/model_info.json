@@ -1,0 +1,70 @@
+{
+  "name": "MOT first-attempt failure model",
+  "version": "1.0",
+  "algorithm": "LightGBM gradient boosting (binary classification) with one classifier per problem area",
+  "target": "fail = 1 if the first normal test of the month was a fail or a pass after rectification",
+  "training_data": "DVSA anonymised MOT tests, class 4, April 2025; previous test from April 2024",
+  "training_rows": 1932260,
+  "validation_rows": 483065,
+  "test_data": "October 2025, previous test from October 2024",
+  "test_rows": 3175024,
+  "features": [
+    "age_years",
+    "test_mileage",
+    "miles_per_year",
+    "cylinder_capacity",
+    "has_history",
+    "prev_fail",
+    "prev_n_adv",
+    "prev_n_fail",
+    "prev_n_minor",
+    "days_since_prev",
+    "miles_since_prev",
+    "prev_adv_lamps",
+    "prev_adv_suspension",
+    "prev_adv_tyres",
+    "prev_adv_brakes",
+    "prev_adv_visibility",
+    "prev_adv_body",
+    "prev_adv_emissions",
+    "prev_adv_steering",
+    "prev_fail_lamps",
+    "prev_fail_suspension",
+    "prev_fail_tyres",
+    "prev_fail_brakes",
+    "prev_fail_visibility",
+    "prev_fail_body",
+    "prev_fail_emissions",
+    "prev_fail_steering",
+    "area_rate",
+    "make",
+    "model",
+    "fuel"
+  ],
+  "hyperparameters": {
+    "subsample": 1.0,
+    "reg_lambda": 1,
+    "num_leaves": 15,
+    "min_child_samples": 200,
+    "colsample_bytree": 0.7,
+    "cat_smooth": 50,
+    "learning_rate": 0.05,
+    "n_estimators": 1039
+  },
+  "risk_bands": {
+    "low_below": 0.15,
+    "high_from": 0.4
+  },
+  "test_metrics": {
+    "roc_auc": 0.71,
+    "pr_auc": 0.483,
+    "brier": 0.182,
+    "average_fail_rate": 0.286
+  },
+  "libraries": {
+    "python": "3.12.3",
+    "scikit-learn": "1.10.0",
+    "lightgbm": "4.7.0",
+    "pandas": "3.1.2"
+  }
+}
