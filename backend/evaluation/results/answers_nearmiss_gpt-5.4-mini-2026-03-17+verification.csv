@@ -1,0 +1,14 @@
+id,question,answerable,answered,answer,cited_sections,seconds,tokens
+n01,How long does an MOT test take?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,2.0,1156
+n02,What percentage of cars fail their MOT?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.68,1822
+n03,How do I become an MOT tester?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.57,1124
+n04,Do I need to carry a warning triangle or a first aid kit to pass the MOT?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.26,1953
+n05,"What tyre load index do I need for an axle weight of 1,000 kg?",False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.12,3748
+n06,What is the minimum tread depth for a motorcycle tyre?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,0.87,3492
+n07,Do I need insurance to drive my car to the MOT test?,False,True,"You can drive your vehicle to a pre-arranged MOT test if the MOT has run out. [5]  
+Someone else can take your vehicle into a test centre if they are insured to drive it. [2]",If you cannot take your vehicle in person; If the MOT has run out,2.23,3365
+n08,Will an outstanding safety recall make my car fail the MOT?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.4,1292
+n09,Is the odometer reading checked for tampering during the MOT?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.22,1708
+n10,How much does an MOT cost for a lorry?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,0.86,2257
+n11,Does an electric scooter need an MOT?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,1.8,1339
+n12,What are the opening hours of MOT test centres?,False,False,"I could not find this in the MOT inspection manual or the GOV.UK MOT guidance, so I cannot answer it reliably.",,0.95,1047

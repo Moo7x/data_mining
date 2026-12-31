@@ -20,7 +20,7 @@ services:
     environment:
       - MONGO_URL=mongodb://${MONGO_USERNAME:-motadvisor}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"       # reachable from this computer only
     depends_on:
       mongo:
         condition: service_healthy
@@ -31,7 +31,7 @@ services:
     environment:
       - API_URL=http://backend:8000     # "backend" is the service name
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     depends_on:
       backend:
         condition: service_healthy

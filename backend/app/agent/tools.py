@@ -8,8 +8,10 @@ tools themselves and not from the model's wording.
 
 import json
 import re
+import time
+from datetime import date
 from dataclasses import dataclass, field
-from typing import Annotated, Callable, Optional
+from typing import Annotated, Callable, Literal, Optional
 
 import requests
 from haystack.tools import tool
@@ -33,8 +35,12 @@ class RequestContext:
     case_id: Optional[str] = None
     tool_calls: list = field(default_factory=list)
     on_step: Optional[Callable] = None               # called with {"tool", "label"} when a tool starts
+    started: float = field(default_factory=time.time)
 
-    def step(self, tool_name, label):
+    def step(self, tool_name, label, **arguments):
+        """Record that a tool started (kept in the log as the trajectory) and tell the caller, if it listens."""
+        self.tool_calls.append({"tool": tool_name, "label": label, "at_seconds": round(time.time() - self.started, 2),
+                                **({"arguments": arguments} if arguments else {})})
         if self.on_step:
             self.on_step({"tool": tool_name, "label": label})
 
@@ -74,13 +80,13 @@ def build_tools(ctx, rag, database, predict_url):
     def predict_mot_risk(
         make: Annotated[str, "Manufacturer, e.g. Ford"],
         model: Annotated[str, "Model name, e.g. Fiesta"],
-        fuel: Annotated[str, "One of: Petrol, Diesel, Hybrid, Electric, Other"],
+        fuel: Annotated[Literal["Petrol", "Diesel", "Hybrid", "Electric", "Other"], "Fuel type"],
         first_use_date: Annotated[str, "Date of first registration as YYYY-MM-DD. If only the year is known use 1 July of that year"],
         mileage: Annotated[int, "Current odometer reading in miles"],
         engine_cc: Annotated[Optional[int], "Engine size in cc if the user gave it"] = None,
         postcode_area: Annotated[Optional[str], "First one or two letters of the test centre's postcode, e.g. M or SW"] = None,
         test_date: Annotated[Optional[str], "Planned MOT date as YYYY-MM-DD if the user gave one"] = None,
-        previous_result: Annotated[Optional[str], "Result of the last MOT, 'pass' or 'fail', if the user mentioned it"] = None,
+        previous_result: Annotated[Optional[Literal["pass", "fail"]], "Result of the last MOT, if the user mentioned it"] = None,
         previous_advisory_areas: Annotated[Optional[list[str]], "Areas with advisory notes at the last MOT, one entry per note. "
                                  "Allowed: lamps, suspension, tyres, brakes, visibility, body, emissions, steering"] = None,
         previous_failed_areas: Annotated[Optional[list[str]], "Areas that failed at the last MOT. Same allowed values"] = None,
@@ -92,6 +98,13 @@ def build_tools(ctx, rag, database, predict_url):
         ctx.step("predict_mot_risk", f"Estimating the risk for the {make} {model}".strip())
         body = {"vehicle": {"make": make, "model": model, "fuel": fuel, "first_use_date": first_use_date,
                             "mileage": mileage, "engine_cc": engine_cc, "postcode_area": postcode_area, "test_date": test_date}}
+        # what the user said about the last MOT is never dropped: failed areas mean it failed, and
+        # advisory notes without a stated result are sent back as a question for the user
+        if not previous_result and previous_failed_areas:
+            previous_result = "fail"
+        if not previous_result and (previous_advisory_areas or previous_mileage or previous_test_date):
+            return ("MISSING DETAIL. The user mentioned the last MOT but not its result. Ask whether the car passed "
+                    "or failed that test, then call this tool again.")
         if previous_result:
             body["previous_test"] = {"result": previous_result.lower(), "test_date": previous_test_date,
                                      "mileage": previous_mileage,
@@ -103,6 +116,7 @@ def build_tools(ctx, rag, database, predict_url):
             return _validation_message(error)
 
         payload = json.loads(validated.model_dump_json(exclude_none=True))
+        ctx.tool_calls[-1]["arguments"] = payload
         response = requests.post(predict_url, json=payload, timeout=30)
         if response.status_code == 422:
             return f"INVALID INPUT. Ask the user to correct it. Details: {response.text[:300]}"
@@ -133,12 +147,13 @@ def build_tools(ctx, rag, database, predict_url):
         Cite these ids in the answer."""
         if area and area not in AREA_CHAPTERS:
             return f"Unknown area '{area}'. Allowed: {', '.join(AREA_CHAPTERS)}."
-        ctx.step("search_mot_manual", f"Searching the inspection manual: {AREAS[area]['label'].lower() if area else query[:60]}")
+        ctx.step("search_mot_manual", f"Searching the inspection manual: {AREAS[area]['label'].lower() if area else query[:60]}",
+                 query=query, area=area)
         if area:
             documents = rag.retrieve(query, top_k=3, chapters=AREA_CHAPTERS[area])
             documents += rag.retrieve(query, top_k=1, source_type="publication")
         else:
-            documents = rag.retrieve(query, top_k=6)
+            documents = rag.retrieve(query, top_k=8)
         if not documents:
             return "No relevant passage found in the knowledge base."
 
@@ -165,13 +180,18 @@ def build_tools(ctx, rag, database, predict_url):
                 source_id = None
             items.append({"text": text.strip()[:400], "source": source_id})
         cited = {item["source"] for item in items if item["source"]}
-        ctx.case_id = database.save_case({
+        case = {
             "vehicle": ctx.vehicle,
             "prediction": ctx.prediction,
             "checklist": items,
             "sources": [{k: v for k, v in source.items() if k not in ("chunk_id", "text")}
                         for source_id, source in ctx.sources.items() if source_id in cited],
-        })
+        }
+        if ctx.case_id:
+            # a second call in the same request replaces the checklist; it does not create a second case
+            database.update_case(ctx.case_id, case)
+            return f"Case {ctx.case_id} updated with {len(items)} checklist items."
+        ctx.case_id = database.save_case(case)
         ctx.actions.append({"type": "case_saved", "case_id": ctx.case_id, "items": len(items)})
         return f"Saved as case {ctx.case_id} with {len(items)} checklist items."
 
@@ -200,6 +220,9 @@ def build_tools(ctx, rag, database, predict_url):
             _, remind_on = build_reminder_ics(ctx.case_id, test_date, name, days_before)
         except ValueError:
             return "INVALID INPUT: test_date must be a real date in the form YYYY-MM-DD."
+        if remind_on < date.today():
+            return ("INVALID INPUT: that reminder would fall in the past. Ask the user for the date of the "
+                    "coming MOT, or use fewer days before it.")
         url = f"/cases/{ctx.case_id}/reminder.ics"
         database.update_case(ctx.case_id, {"reminder": {"url": url, "remind_on": remind_on.isoformat(), "test_date": test_date,
                                                         "days_before": days_before, "vehicle_name": name}})

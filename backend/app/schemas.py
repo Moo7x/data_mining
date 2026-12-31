@@ -8,8 +8,9 @@ Area = Literal["lamps", "suspension", "tyres", "brakes", "visibility", "body", "
 
 
 class Vehicle(BaseModel):
-    make: str = Field(min_length=1, max_length=40, examples=["FORD"])
-    model: str = Field(min_length=1, max_length=60, examples=["FIESTA"])
+    # names of makes and models use letters, digits, spaces and a few marks; anything else is refused
+    make: str = Field(min_length=1, max_length=40, pattern=r"^[\w][\w .&'/+-]*$", examples=["FORD"])
+    model: str = Field(min_length=1, max_length=60, pattern=r"^[\w][\w .&'/+()-]*$", examples=["FIESTA"])
     fuel: Fuel = "Petrol"
     first_use_date: date = Field(description="Date the car was first registered", examples=["2014-03-01"])
     mileage: int = Field(gt=0, lt=500_000, description="Current odometer reading in miles")
@@ -117,7 +118,8 @@ class Answer(BaseModel):
 class AgentRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000,
                          examples=["My 2014 Ford Fiesta petrol has 82,000 miles and its MOT is on 14 March. What should I check?"])
-    session_id: Optional[str] = Field(default=None, description="Send the id returned by the previous reply to continue a conversation")
+    session_id: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$",
+                                      description="Send the id returned by the previous reply to continue a conversation")
 
 
 class Action(BaseModel):

@@ -84,3 +84,11 @@ def test_a_last_test_long_ago_is_treated_as_a_year_ago_and_said_so(client):
                                         "previous_test": {"result": "pass", "test_date": "2019-10-01"}}).json()
     assert old["fail_probability"] == recent["fail_probability"]
     assert any("year ago" in note for note in old["notes"]) and not recent["notes"]
+
+
+def test_make_and_model_accept_names_only(client):
+    for bad in ("Ford\nX", "<b>Ford</b>", "[link](http://x)", "*bold*"):
+        assert client.post("/predict", json={"vehicle": {**VEHICLE, "make": bad}}).status_code == 422, bad
+    for good in ("Mercedes-Benz", "Land Rover", "Citroën", "MG", "3 Series", "C4 Picasso (7 seats)"):
+        field = "model" if any(c.isdigit() or c == "(" for c in good) else "make"
+        assert client.post("/predict", json={"vehicle": {**VEHICLE, field: good}}).status_code == 200, good

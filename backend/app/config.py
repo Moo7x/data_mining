@@ -36,7 +36,7 @@ class Settings:
     price_input: float = float(os.getenv("PRICE_INPUT_PER_MTOK", "0.75"))
     price_output: float = float(os.getenv("PRICE_OUTPUT_PER_MTOK", "4.50"))
     max_question_chars: int = 600
-    max_agent_steps: int = 10
+    max_agent_steps: int = 16      # a full request makes nine tool calls and one final answer
 
 
 settings = Settings()

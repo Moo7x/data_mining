@@ -37,3 +37,9 @@ def test_reminder_falls_the_requested_days_before_the_test():
 def test_reminder_rejects_a_date_that_does_not_exist():
     with pytest.raises(ValueError):
         build_reminder_ics("C-TEST0001", "2025-02-30", "Ford Fiesta")
+
+
+def test_line_breaks_in_a_name_cannot_add_calendar_properties():
+    text, _ = build_reminder_ics("C-TEST0001", "2025-11-20", "Fiesta\r\nATTENDEE:mailto:x@example.com")
+    assert "\r\nATTENDEE" not in text
+    assert text.count("\r\nSUMMARY:") == 1

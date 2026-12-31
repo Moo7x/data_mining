@@ -1,3 +1,5 @@
-setting,hit@1,hit@3,hit@5,MRR,missed
-question as typed,0.722,0.944,0.972,0.832,['q26']
-with glossary expansion,0.806,1.0,1.0,0.898,[]
+question set,setting,questions,hit@1,hit@1 95% interval,hit@3,hit@8,MRR
+design,question as typed,36,0.722,0.56 to 0.84,0.944,0.972,0.832
+design,with glossary,36,0.806,0.65 to 0.90,1.0,1.0,0.898
+held-out,question as typed,16,0.812,0.57 to 0.93,1.0,1.0,0.896
+held-out,with glossary,16,0.812,0.57 to 0.93,1.0,1.0,0.896

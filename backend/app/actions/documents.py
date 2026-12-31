@@ -81,8 +81,15 @@ def build_checklist_pdf(case):
     return bytes(pdf.output())
 
 
+def _ics_text(value):
+    """Text for a calendar property: no line breaks, and the characters the format reserves are escaped."""
+    value = " ".join(str(value).split())
+    return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+
+
 def build_reminder_ics(case_id, test_date, vehicle_name, days_before=7):
     """An all-day calendar event ahead of the test date, as the text of a standard .ics file."""
+    vehicle_name = _ics_text(vehicle_name)
     if isinstance(test_date, str):
         test_date = date.fromisoformat(test_date)
     remind_on = test_date - timedelta(days=days_before)

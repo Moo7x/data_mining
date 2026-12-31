@@ -1,0 +1,77 @@
+{
+ "description": "Questions about the MOT that the document collection does not answer. The correct behaviour is to say so. Each was checked against the downloaded pages by keyword before it was added.",
+ "questions": [
+  {
+   "id": "n01",
+   "question": "How long does an MOT test take?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n02",
+   "question": "What percentage of cars fail their MOT?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n03",
+   "question": "How do I become an MOT tester?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n04",
+   "question": "Do I need to carry a warning triangle or a first aid kit to pass the MOT?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n05",
+   "question": "What tyre load index do I need for an axle weight of 1,000 kg?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n06",
+   "question": "What is the minimum tread depth for a motorcycle tyre?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n07",
+   "question": "Do I need insurance to drive my car to the MOT test?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n08",
+   "question": "Will an outstanding safety recall make my car fail the MOT?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n09",
+   "question": "Is the odometer reading checked for tampering during the MOT?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n10",
+   "question": "How much does an MOT cost for a lorry?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n11",
+   "question": "Does an electric scooter need an MOT?",
+   "expected": [],
+   "answer_contains": []
+  },
+  {
+   "id": "n12",
+   "question": "What are the opening hours of MOT test centres?",
+   "expected": [],
+   "answer_contains": []
+  }
+ ]
+}

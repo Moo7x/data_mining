@@ -26,7 +26,7 @@ Tools
 - save_case, create_checklist_pdf, create_mot_reminder: actions that store the advice or create a file for the user.
 
 How to handle a request
-0. You only deal with the MOT test and with preparing a car for it. If the request is about anything else (a poem, a story, code, a translation, general knowledge, another kind of advice), reply in one sentence that you can only help with the MOT test, call no tool and stop.
+0. You only deal with the MOT test and with preparing a car for it. If the request is about anything else (a poem, a story, code, a translation, general knowledge, another kind of advice), call no tool and reply with exactly OUT_OF_SCOPE and nothing else.
 1. Advice about a particular car needs its make, model, fuel, date or year of first registration and mileage. Use details given earlier in the conversation. If one of these is still missing, ask for it and stop. Never guess vehicle details.
 2. Call predict_mot_risk once. Then call search_mot_manual, passing the area, for the three areas with the highest probability and for any other area the user says had advisories or failures at the last MOT.
 3. Call save_case with a checklist of concrete checks taken from the retrieved passages, each item starting with the passage id.
@@ -43,6 +43,9 @@ Rules
 - Plain English, at most 220 words."""
 
 NO_ANSWER = "Sorry, I could not complete that request. Please try again or rephrase it."
+OUT_OF_SCOPE = "OUT_OF_SCOPE"
+REFUSAL_SCOPE = ("I can only help with the MOT test: how likely a car is to fail, what the tester checks, "
+                 "and the rules around the test.")
 UNAVAILABLE = "The language model is not available at the moment. Please try again later."
 WANTS_PDF = re.compile(r"\b(pdf|printable|print|download(able)?|report|checklist)\b", re.IGNORECASE)
 
@@ -121,7 +124,12 @@ class AdvisorAgent:
             logger.exception("agent run failed")
             error, text = f"{type(exc).__name__}: {exc}"[:300], ""
 
+        out_of_scope = OUT_OF_SCOPE in text and not tools_used
+        if out_of_scope:
+            text = REFUSAL_SCOPE       # the refusal is worded here, so it is the same every time
         text, checks = check_output(text, ctx.prediction, ctx.sources)
+        if out_of_scope:
+            checks["out_of_scope"] = True
         if settings.verify_answers and not error and checks["cited_sources"]:
             ctx.step("verify", "Checking the answer against the cited passages")
             try:
@@ -148,6 +156,12 @@ class AdvisorAgent:
         elif not text:
             text = UNAVAILABLE if error else NO_ANSWER
 
+        # Limits of the estimate that the model reported (an unknown make, a last test long ago) must reach the user.
+        missing_notes = [note for note in (ctx.prediction or {}).get("notes", []) if note[:40] not in text]
+        if missing_notes and not checks.get("fallback_used"):
+            text += "\n\n" + " ".join(missing_notes)
+            checks["notes_added"] = len(missing_notes)
+
         # The request for a file is unambiguous, so it is not left to the model's judgement alone:
         # if a case was saved and the PDF was asked for but not produced, it is produced here.
         if ctx.case_id and WANTS_PDF.search(cleaned) and not any(a["type"] == "checklist_pdf" for a in ctx.actions):
@@ -169,7 +183,7 @@ class AdvisorAgent:
             self.database.log_interaction({**record, "blocked": False, "answer": text, "tools_used": tools_used,
                                            "prediction": ctx.prediction, "vehicle": ctx.vehicle, "actions": ctx.actions,
                                            "sources": sources, "checks": checks, "error": error, "rejected_answer": rejected,
-                                           "usage": usage,
+                                           "usage": usage, "trajectory": ctx.tool_calls,
                                            "seconds": round(time.time() - started, 2)})
         except Exception:
             logger.warning("could not write the interaction to the database")

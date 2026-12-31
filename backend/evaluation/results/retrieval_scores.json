@@ -1,0 +1,11 @@
+{
+  "glossary": [
+    "design: the glossary moves 3 question(s) to rank 1 and 0 away from it (exact McNemar p = 0.25)",
+    "held-out: the glossary moves 0 question(s) to rank 1 and 0 away from it (exact McNemar p = 1.00)"
+  ],
+  "key_figure_in_retrieved_text": "10/10",
+  "lowest top score, answerable questions": 0.608,
+  "top scores, out-of-scope questions": "0.432 to 0.751",
+  "out-of-scope questions stopped by the threshold": "1 of 10",
+  "answerable questions stopped by the threshold": 0
+}
