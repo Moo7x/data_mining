@@ -109,8 +109,8 @@ class AdvisorAgent:
                 error = error or f"{type(exc).__name__}: {exc}"[:300]
 
         sources = [{k: v for k, v in ctx.sources[s].items() if k != "chunk_id"} for s in checks["cited_sources"]]
-        response = {"answer": text, "session_id": session_id, "blocked": False, "prediction": ctx.prediction,
-                    "sources": sources, "actions": ctx.actions, "tools_used": tools_used, "checks": checks}
+        response = {"answer": text, "session_id": session_id, "blocked": False, "vehicle": ctx.vehicle,
+                    "prediction": ctx.prediction, "sources": sources, "actions": ctx.actions, "tools_used": tools_used, "checks": checks}
 
         self.database.append_messages(session_id, [{"role": "user", "text": cleaned}, {"role": "assistant", "text": text}])
         self.database.log_interaction({**record, "blocked": False, "answer": text, "tools_used": tools_used,

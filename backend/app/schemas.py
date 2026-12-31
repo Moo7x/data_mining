@@ -113,6 +113,7 @@ class AgentResponse(BaseModel):
     answer: str
     session_id: str
     blocked: bool
+    vehicle: Optional[dict] = Field(default=None, description="The car the prediction was made for")
     prediction: Optional[PredictResponse] = None
     sources: list[Source]
     actions: list[Action]

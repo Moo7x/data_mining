@@ -1,0 +1,24 @@
+[theme]
+base = "light"
+primaryColor = "#1257B0"
+backgroundColor = "#F4F6F8"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#14202B"
+linkColor = "#1257B0"
+borderColor = "#D5DBE1"
+font = "'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', sans-serif"
+headingFont = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif"
+codeFont = "Consolas, 'SF Mono', Menlo, monospace"
+baseRadius = "6px"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#E9EDF2"
+secondaryBackgroundColor = "#FFFFFF"
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[browser]
+gatherUsageStats = false
