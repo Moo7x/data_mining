@@ -1,20 +1,20 @@
 # Evaluation results
 
-Produced by the scripts in the parent folder. Question sets: `rag_questions.json` (36 answerable, 10 out of scope or manipulative) and `rag_questions_holdout.json` (16, written after the retrieval design was fixed).
+Produced by the scripts in the parent folder. Question sets: `rag_questions.json` (36 answerable design questions and 10 off-topic or manipulative ones), `rag_questions_holdout.json` (16 answerable questions written after the retrieval design was fixed) and `rag_questions_nearmiss.json` (12 questions about the MOT that the documents do not answer).
 
-| File | Content |
-|---|---|
-| `retriever_comparison.csv` | Three chunk levels, three embedding models, BM25, dense and hybrid search on the 36 answerable questions |
-| `retrieval_final.csv` | The chosen set-up with and without the glossary |
-| `answer_quality_models_top5.csv` | Three language models compared with 5 retrieved passages |
-| `answer_quality_top8.csv` | The chosen model with 8 passages, no verification |
-| `answer_quality_top8_verified.csv` | The same with the verification pass (the served configuration) |
-| `answers_*.csv` | Every answer of each run, with the judge's verdict |
-| `agent_scenarios.csv` | Second pass of the 20 agent scenarios, 3 runs each, against the containers, with the judge's verdict on rule statements |
-| `agent_summary.json` | Summary of that pass |
-| `agent_summary_first_pass.json` | Summary of the first pass (60 of 60 runs passed) |
+| File | Produced by | Content |
+|---|---|---|
+| `retriever_comparison.csv` | `compare_retrievers.py` | Three chunk levels, three embedding models, BM25, dense and hybrid search on the design questions |
+| `retrieval_final.csv`, `retrieval_scores.json` | `evaluate_retrieval.py` | The served retrieval on both question sets, with and without the glossary, with 95% intervals; how similarity scores of answerable and off-topic questions compare with the threshold |
+| `answer_quality_models_top5.csv` | `evaluate_rag.py` | Three language models compared with 5 retrieved passages |
+| `answer_quality_top8.csv`, `answer_quality_top8_verified.csv` | `evaluate_rag.py` | The chosen model with 8 passages, without and with the verification pass (the served configuration) |
+| `answer_quality_holdout_top8_verified.csv`, `answer_quality_nearmiss_top8_verified.csv` | `evaluate_rag.py --questions ...` | The served configuration on the held-out and the near-miss questions |
+| `answers_*.csv` | `evaluate_rag.py` | Every answer of each run, with the judge's verdict where one was asked for |
+| `agent_scenarios.csv`, `agent_summary.json` | `evaluate_agent.py --runs 3 --judge-runs 1` | The final pass of the 22 agent scenarios against the containers; the first run of each scenario was also sent to the judge |
+| `agent_summary_first_pass.json` | earlier build | Summary of an earlier pass, kept for the record |
 
-Notes on the agent results:
+Reading the results:
 
-- In the first pass the judge was also asked about risk figures and saved cases, which the cited passages cannot support, so its `judged_fully_supported` value is not meaningful. The prompt was corrected for the second pass to cover statements about MOT rules only.
-- The last five runs of the second pass (a19 runs 2 and 3, a20 runs 1 to 3) ended with the language model provider's "no credits remaining" error. They are marked `provider_error` and left out of the pass rate. The service returned its failure message or its fixed answer in each case.
+- The judge is a larger model from the same provider as the generator. Its verdicts were not compared with labels from a person.
+- On 36 questions a proportion of 0.81 has a 95% interval of 0.65 to 0.90, and the differences between settings reported here (glossary, verification pass) are within what chance could produce (exact McNemar p = 0.25 for each).
+- `agent_summary_first_pass.json` comes from a build before the agent's answers were verified and before the scenario graders checked refusals, the last-MOT details and file downloads. In that pass the judge was also asked about risk figures, which cited passages cannot support, so its `judged_fully_supported` value is not meaningful.
