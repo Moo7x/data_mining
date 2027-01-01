@@ -276,6 +276,17 @@ button:disabled { opacity: .55; cursor: progress; transform: none !important; }
   .composer { position: sticky; bottom: 12px; }
   .topbar { padding: 12px 14px; }
   .status span { display: none; }
+  .status { margin-left: 2px; padding: 7px; }
+  .brand, .ghost { white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .brand { font-size: 15px; gap: 8px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 8px; }
+  .brand-mark svg { width: 15px; height: 15px; }
+  .topbar-actions { gap: 0; }
+  .ghost { padding: 8px 7px; font-size: 13px; }
+  .areas li { grid-template-columns: minmax(0, 1.5fr) minmax(48px, 1fr) 52px; gap: 8px; }
+  .areas .name { white-space: normal; line-height: 1.25; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
