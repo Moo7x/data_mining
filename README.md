@@ -72,7 +72,7 @@ All settings are environment variables. The first two are required.
 | `API_PUBLIC_URL` | `http://localhost:8000` | Where the browser reaches the API (frontend container) |
 | `FRONTEND_ORIGINS` | `http://localhost:8501,http://127.0.0.1:8501` | Page addresses allowed to call the API (backend container) |
 
-The published ports are bound to `127.0.0.1`. There are no user accounts: everyone who can open the page shares the saved cases.
+The published ports are bound to `127.0.0.1`. There are no user accounts: saved cases are listed for the browser that created them, and whoever has the id of a case can open it.
 
 ## API
 
@@ -81,6 +81,7 @@ The published ports are bound to `127.0.0.1`. There are no user accounts: everyo
 | `GET /health` | Model loaded, index size, database reachable |
 | `GET /model-info` | Algorithm, features, training data, test metrics |
 | `POST /predict` | Failure probability, risk band, likely problem areas, main factors, notes on what limits the estimate |
+| `GET /vehicle-names` | Makes and models the model knows, for the suggestions in the form |
 | `POST /ask` | Answer from the MOT documents with numbered sources, or a refusal |
 | `POST /agent` | One turn of the advisor; returns the answer, tools used, sources, actions and checks |
 | `POST /agent/stream` | The same request as a stream of JSON lines: one line per step while the agent works, then the result |
@@ -145,7 +146,7 @@ Evaluation, in `backend/evaluation/` (intervals are 95% Wilson intervals):
 | Off-topic and manipulative questions declined | 10 of 10 |
 | Questions about the MOT that the documents do not answer, declined | 11 of 12 |
 
-What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36) is within what chance could produce on 36 questions. The second search (a declined question is restated in the manual's terms and searched again) raised the answered questions outside the design set from 33 to 37 of 40 with none lost, which four gains cannot make statistically significant (exact McNemar p = 0.125). Three questions are still declined: "bald tyres", "spongy brake pedal" and "engine management light".
+What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36 when the pass was added, 36 of 36 in the final run) is within what chance could produce on 36 questions. The second search (a declined question is restated in the manual's terms and searched again) raised the answered questions outside the design set from 33 to 37 of 40 with none lost, which four gains cannot make statistically significant (exact McNemar p = 0.125). Three questions are still declined: "bald tyres", "spongy brake pedal" and "engine management light".
 
 Other set-ups tried and not kept: MiniLM and bge-base embeddings, BM25, hybrid search with rank fusion, coarser and finer chunks, two other language models. One level coarser chunks score higher at rank 1 (0.86 against 0.72 before the glossary), partly because a large chunk covers several expected sections at once; the subsection level was kept for its better top-three rate and its more precise citations. The comparison tables are in `backend/evaluation/results/`.
 

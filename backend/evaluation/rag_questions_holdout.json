@@ -1,5 +1,5 @@
 {
-  "description": "Questions written after the glossary was fixed and never used to adjust the pipeline. They check that the glossary expansion helps beyond the questions it was designed on.",
+  "description": "Questions written after the glossary was fixed and not used to design the glossary. They check that the glossary expansion helps beyond the questions it was designed on.",
   "questions": [
     {"id": "h01", "question": "Do my indicators have to flash at a certain speed?", "expected": ["4.4.4"]},
     {"id": "h02", "question": "I fitted blue tinted headlight bulbs. Is that allowed?", "expected": ["4.1.4"]},
