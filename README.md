@@ -45,8 +45,7 @@ Images: `moon7x/mot-advisor-api:1.0` and `moon7x/mot-advisor-web:1.0` on Docker 
 ## Build from source
 
 ```
-git clone https://github.com/Moo7x/data_mining.git
-cd data_mining
+cd mot-advisor                # the unpacked source code folder
 cp .env.example .env          # then put your key and a database password in .env
 pip install fastembed
 python scripts/fetch_embedding_model.py
@@ -184,7 +183,7 @@ python -m evaluation.evaluate_rag --verify             # answers, needs the API 
 python -m evaluation.evaluate_agent --runs 3           # agent, needs the running system and the API key
 ```
 
-The unit tests run on every push through GitHub Actions. A second workflow runs `scripts/check_knowledge_base.py` every week and fails when GOV.UK has changed one of the indexed pages.
+Two workflow files are included for hosting the code on GitHub: one runs the unit tests on every push, the other runs `scripts/check_knowledge_base.py` every week and fails when GOV.UK has changed one of the indexed pages.
 
 ## Layout
 

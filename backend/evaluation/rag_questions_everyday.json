@@ -1,5 +1,5 @@
 {
- "description": "Answerable questions in everyday wording, written on 1 January 2027 before the answer prompt was changed, to measure that change on questions it was not tuned on.",
+ "description": "Answerable questions in everyday wording, written before the answer prompt was changed, to measure that change on questions it was not tuned on.",
  "questions": [
   {
    "id": "e01",
