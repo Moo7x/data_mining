@@ -16,11 +16,12 @@
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>
       <span>MOT Advisor</span>
     </a>
-    <nav class="topbar-actions">
+    <nav class="topbar-actions" aria-label="Main">
+      <button class="ghost" id="new-chat" type="button">New conversation</button>
       <button class="ghost" id="open-cases" type="button">Saved cases <span class="count" id="cases-count" hidden></span></button>
       <button class="ghost" id="open-about" type="button">How it works</button>
-      <span class="status" id="status" title="Service status"><i></i><span>Connecting</span></span>
     </nav>
+    <span class="status" id="status" title="Service status"><i></i><span>Connecting</span></span>
   </header>
 
   <main class="workspace">

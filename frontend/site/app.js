@@ -58,7 +58,7 @@ const level = (area) => (area.probability >= area.typical * 1.2 ? "above" : area
 
 function showEstimate(prediction, vehicle) {
   const stage = $("#stage"), count = in100(prediction.fail_probability), typical = in100(prediction.average_fail_rate);
-  stage.classList.add("has-result");
+  stage.classList.add("has-result"); stage.scrollTop = 0;
   $("#stage-eyebrow").textContent = "Estimate";
   $("#stage-title").textContent = vehicle ? `${titleCase(vehicle.make)} ${titleCase(vehicle.model)}` : "Your car";
   $("#stage-sub").textContent = vehicle ? carLine(vehicle) : "";
@@ -117,7 +117,7 @@ document.querySelectorAll(".zone").forEach((zone) => {
   zone.addEventListener("mouseleave", () => document.querySelectorAll("#areas li").forEach((row) => row.classList.remove("focus")));
 });
 function resetStage() {
-  $("#stage").classList.remove("has-result");
+  $("#stage").classList.remove("has-result"); $("#stage").scrollTop = 0;
   $("#stage-eyebrow").textContent = "Your car"; $("#stage-title").textContent = "Tell me what you drive";
   $("#stage-sub").textContent = "The estimate uses past MOT results of cars like yours.";
   ["#dial-wrap", "#dial-meta", "#areas", "#factors", "#car-legend", "#edit-car"].forEach((s) => { $(s).hidden = true; });
@@ -354,6 +354,15 @@ async function openCase(caseId) {
   } catch (problem) { toast(problem.message); }
 }
 $("#open-cases").addEventListener("click", () => { refreshCases(); open($("#cases-drawer")); });
+
+// A new conversation forgets the car and the messages; saved cases stay.
+const welcome = $("#welcome");
+$("#new-chat").addEventListener("click", () => {
+  if (state.busy) { toast("Wait for the current answer to finish."); return; }
+  state.sessionId = null; state.lastPrompt = null;
+  thread.innerHTML = ""; thread.append(welcome); thread.scrollTop = 0;
+  resetStage(); $("#prompt").value = ""; $("#prompt").focus();
+});
 
 $("#open-about").addEventListener("click", async () => {
   const body = $("#about-body");
