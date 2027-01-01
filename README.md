@@ -177,7 +177,7 @@ Evaluation: 22 scenarios, each run three times against the containers (full requ
 
 ```
 cd backend
-python -m pytest tests -q                              # 85 unit tests, no network needed
+python -m pytest tests -q                              # 95 unit tests, no network needed
 python -m evaluation.evaluate_retrieval                # retrieval on both question sets, free
 python -m evaluation.compare_retrievers                # retrieval set-ups, free
 python -m evaluation.evaluate_rag --verify             # answers, needs the API key
