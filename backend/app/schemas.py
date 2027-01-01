@@ -9,7 +9,7 @@ Area = Literal["lamps", "suspension", "tyres", "brakes", "visibility", "body", "
 
 class Vehicle(BaseModel):
     # names of makes and models use letters, digits, spaces and a few marks; anything else is refused
-    make: str = Field(min_length=1, max_length=40, pattern=r"^[\w][\w .&'/+-]*$", examples=["FORD"])
+    make: str = Field(min_length=1, max_length=40, pattern=r"^[\w][\w .&'/+()-]*$", examples=["FORD"])
     model: str = Field(min_length=1, max_length=60, pattern=r"^[\w][\w .&'/+()-]*$", examples=["FIESTA"])
     fuel: Fuel = "Petrol"
     first_use_date: date = Field(description="Date the car was first registered", examples=["2014-03-01"])
@@ -38,8 +38,9 @@ class Vehicle(BaseModel):
 
 
 class PreviousTest(BaseModel):
-    """Outcome of the car's last MOT, as shown on its certificate or MOT history."""
-    result: Literal["pass", "fail"]
+    """The car's last MOT, as shown in its MOT history."""
+    result: Literal["pass", "fail"] = Field(description="Result of the FIRST attempt at the last MOT. A car that failed and "
+                                                        "passed after a repair or a retest counts as fail, as in the training data")
     test_date: Optional[date] = None
     mileage: Optional[int] = Field(default=None, gt=0, lt=500_000)
     advisories: Optional[int] = Field(default=None, ge=0, le=50,

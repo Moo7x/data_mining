@@ -18,7 +18,7 @@ from haystack.tools import tool
 from pydantic import ValidationError
 
 from ..actions.documents import build_checklist_pdf, build_reminder_ics
-from ..model.features import AREAS
+from ..model.features import AREAS, percent
 from ..schemas import PredictRequest
 
 AREA_CHAPTERS = {"lamps": ["4"], "suspension": ["5"], "tyres": ["5"], "brakes": ["1"], "visibility": ["3"],
@@ -35,6 +35,7 @@ class RequestContext:
     case_id: Optional[str] = None
     tool_calls: list = field(default_factory=list)
     on_step: Optional[Callable] = None               # called with {"tool", "label"} when a tool starts
+    owner: Optional[str] = None                      # the browser the request came from, if it named itself
     started: float = field(default_factory=time.time)
 
     def step(self, tool_name, label, **arguments):
@@ -86,7 +87,9 @@ def build_tools(ctx, rag, database, predict_url):
         engine_cc: Annotated[Optional[int], "Engine size in cc if the user gave it"] = None,
         postcode_area: Annotated[Optional[str], "First one or two letters of the test centre's postcode, e.g. M or SW"] = None,
         test_date: Annotated[Optional[str], "Planned MOT date as YYYY-MM-DD if the user gave one"] = None,
-        previous_result: Annotated[Optional[Literal["pass", "fail"]], "Result of the last MOT, if the user mentioned it"] = None,
+        previous_result: Annotated[Optional[Literal["pass", "fail"]], "Result of the first attempt at the last MOT, if the user "
+                         "mentioned it. fail also when the car failed first and passed after a repair or a retest"] = None,
+        previous_advisories: Annotated[Optional[int], "Number of advisory notes at the last MOT, if the user gave a count"] = None,
         previous_advisory_areas: Annotated[Optional[list[str]], "Areas with advisory notes at the last MOT, one entry per note. "
                                  "Allowed: lamps, suspension, tyres, brakes, visibility, body, emissions, steering"] = None,
         previous_failed_areas: Annotated[Optional[list[str]], "Areas that failed at the last MOT. Same allowed values"] = None,
@@ -102,12 +105,12 @@ def build_tools(ctx, rag, database, predict_url):
         # advisory notes without a stated result are sent back as a question for the user
         if not previous_result and previous_failed_areas:
             previous_result = "fail"
-        if not previous_result and (previous_advisory_areas or previous_mileage or previous_test_date):
+        if not previous_result and (previous_advisory_areas or previous_advisories or previous_mileage or previous_test_date):
             return ("MISSING DETAIL. The user mentioned the last MOT but not its result. Ask whether the car passed "
                     "or failed that test, then call this tool again.")
         if previous_result:
             body["previous_test"] = {"result": previous_result.lower(), "test_date": previous_test_date,
-                                     "mileage": previous_mileage,
+                                     "mileage": previous_mileage, "advisories": previous_advisories,
                                      "advisory_areas": previous_advisory_areas or [],
                                      "failed_areas": previous_failed_areas or []}
         try:
@@ -127,11 +130,11 @@ def build_tools(ctx, rag, database, predict_url):
         ctx.vehicle["previous_test"] = payload.get("previous_test")
         top = ctx.prediction["problem_areas"][:4]
         return json.dumps({
-            "fail_probability": f"{ctx.prediction['fail_probability']:.0%}",
+            "fail_probability": f"{percent(ctx.prediction['fail_probability'])}%",
             "risk_band": ctx.prediction["risk_band"],
-            "average_for_all_cars": f"{ctx.prediction['average_fail_rate']:.0%}",
-            "most_likely_problem_areas": [{"area": a["area"], "label": a["label"], "probability": f"{a['probability']:.0%}",
-                                           "typical_for_all_cars": f"{a['typical']:.0%}"} for a in top],
+            "average_for_all_cars": f"{percent(ctx.prediction['average_fail_rate'])}%",
+            "most_likely_problem_areas": [{"area": a["area"], "label": a["label"], "probability": f"{percent(a['probability'])}%",
+                                           "typical_for_all_cars": f"{percent(a['typical'])}%"} for a in top],
             "main_factors": [f"{f['description']} ({f['effect']} the risk)" for f in ctx.prediction["factors"]],
             "used_previous_test": ctx.prediction["used_previous_test"],
             "notes_to_pass_on_to_the_user": ctx.prediction.get("notes", []),
@@ -191,7 +194,7 @@ def build_tools(ctx, rag, database, predict_url):
             # a second call in the same request replaces the checklist; it does not create a second case
             database.update_case(ctx.case_id, case)
             return f"Case {ctx.case_id} updated with {len(items)} checklist items."
-        ctx.case_id = database.save_case(case)
+        ctx.case_id = database.save_case(case, owner=ctx.owner)
         ctx.actions.append({"type": "case_saved", "case_id": ctx.case_id, "items": len(items)})
         return f"Saved as case {ctx.case_id} with {len(items)} checklist items."
 

@@ -1,2 +1,2 @@
 model,answerable answered,expected section cited,key fact present,fully supported (judge),out-of-scope declined,median seconds,mean tokens
-gpt-5.4-mini-2026-03-17 + verification,36/36,35/36,10/10,35/36,10/10,1.17,4427
+gpt-5.4-mini-2026-03-17 + verification,36/36,36/36,10/10,36/36,10/10,1.98,4668

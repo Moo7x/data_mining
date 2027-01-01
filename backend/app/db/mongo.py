@@ -4,12 +4,15 @@
     interactions  every agent or question request: text, tools called, checks, timing
     cases         records the agent saved for a car (prediction plus checklist)
     sessions      conversation history per browser session
+
+Predictions, interactions and sessions expire after RETENTION_DAYS. A case stays until its owner deletes it.
 """
 
 import uuid
 from datetime import datetime, timezone
 
 from pymongo import DESCENDING, MongoClient
+from pymongo.errors import OperationFailure
 
 from ..config import settings
 
@@ -33,8 +36,23 @@ class Database:
     def ensure_indexes(self):
         self.db.cases.create_index("case_id", unique=True)
         self.db.sessions.create_index("session_id", unique=True)
-        self.db.interactions.create_index([("created_at", DESCENDING)])
-        self.db.predictions.create_index([("created_at", DESCENDING)])
+        self.db.cases.create_index([("owner", DESCENDING), ("created_at", DESCENDING)])
+        self._expiring_index("interactions", "created_at")
+        self._expiring_index("predictions", "created_at")
+        self._expiring_index("sessions", "updated_at")
+
+    def _expiring_index(self, collection, field):
+        """Index a date field and let MongoDB delete documents older than the retention period."""
+        keys = [(field, DESCENDING)]
+        if settings.retention_days <= 0:
+            self.db[collection].create_index(keys)
+            return
+        seconds = settings.retention_days * 86400
+        try:
+            self.db[collection].create_index(keys, expireAfterSeconds=seconds)
+        except OperationFailure:
+            # the index exists with another setting (an older database): change it in place
+            self.db.command("collMod", collection, index={"keyPattern": {field: DESCENDING}, "expireAfterSeconds": seconds})
 
     def log_prediction(self, request, response, source):
         self.db.predictions.insert_one({"created_at": _now(), "source": source, "request": request, "response": response})
@@ -42,21 +60,28 @@ class Database:
     def log_interaction(self, record):
         self.db.interactions.insert_one({"created_at": _now(), **record})
 
-    def save_case(self, case):
+    def save_case(self, case, owner=None):
         case_id = "C-" + uuid.uuid4().hex[:8].upper()
-        self.db.cases.insert_one({"case_id": case_id, "created_at": _now(), **case})
+        self.db.cases.insert_one({"case_id": case_id, "created_at": _now(), "owner": owner, **case})
         return case_id
 
     def update_case(self, case_id, fields):
         self.db.cases.update_one({"case_id": case_id}, {"$set": fields})
 
     def get_case(self, case_id):
-        return self.db.cases.find_one({"case_id": case_id}, {"_id": 0})
+        return self.db.cases.find_one({"case_id": case_id}, {"_id": 0, "owner": 0})
 
-    def recent_cases(self, limit=20):
+    def delete_case(self, case_id, owner=None):
+        """Delete a case. A case created from a browser can only be deleted from that browser."""
+        if not owner:
+            return False        # a case without an owner belongs to no browser and is not deleted through the API
+        return self.db.cases.delete_one({"case_id": case_id, "owner": owner}).deleted_count == 1
+
+    def recent_cases(self, limit=20, owner=None):
+        """The cases of one browser, or the cases created without a client id when none is given."""
         fields = {"_id": 0, "case_id": 1, "created_at": 1, "vehicle": 1, "prediction.fail_probability": 1,
                   "prediction.risk_band": 1, "report": 1, "reminder": 1}
-        return list(self.db.cases.find({}, fields).sort("created_at", DESCENDING).limit(limit))
+        return list(self.db.cases.find({"owner": owner}, fields).sort("created_at", DESCENDING).limit(limit))
 
     def history(self, session_id, limit=6):
         session = self.db.sessions.find_one({"session_id": session_id}, {"messages": {"$slice": -limit}})
@@ -65,6 +90,7 @@ class Database:
     def append_messages(self, session_id, messages):
         stamped = [{**m, "at": _now()} for m in messages]
         self.db.sessions.update_one({"session_id": session_id}, {"$push": {"messages": {"$each": stamped}},
+                                                                 "$set": {"updated_at": _now()},
                                                                  "$setOnInsert": {"created_at": _now()}}, upsert=True)
 
     def token_usage(self, since=None):

@@ -45,3 +45,27 @@ def test_given_date_and_mileage_of_the_last_test_are_used():
     assert record["days_since_prev"] == 369
     assert record["miles_since_prev"] == 6500
     assert all(record[f"prev_fail_{area}"] == 0 for area in AREAS)
+
+
+def test_a_missing_engine_size_is_filled_per_make_and_model():
+    import pandas as pd
+
+    from app.model.features import FUELS, model_frame
+
+    encoders = {"categories": {"make": ["FORD", "TESLA"], "model": ["FIESTA", "MODEL 3"], "fuel": FUELS}, "prior": 0.28,
+                "area_rate": {}, "engine_median": 1596.0, "engine_by_model": {"FORD FIESTA": 1242.0}}
+    rows = pd.DataFrame({"make": ["FORD", "FORD", "TESLA", "FORD", "TESLA"], "model": ["FIESTA", "RARE ONE", "MODEL 3", "FIESTA", "MODEL 3"],
+                         "fuel": ["Petrol", "Petrol", "Electric", "Petrol", "Electric"], "cylinder_capacity": [None, None, None, 999, 1500]})
+    sizes = model_frame(rows, encoders)["cylinder_capacity"].tolist()
+    # usual size of the model, overall median, electric, given value, electric with a value typed by mistake
+    assert sizes == [1242.0, 1596.0, 0.0, 999.0, 0.0]
+
+
+def test_typed_names_are_matched_to_the_spelling_of_the_data():
+    from app.model.features import dvsa_names
+
+    known = {"make": ["MERCEDES-BENZ", "VOLKSWAGEN", "BMW"], "model": ["C", "GOLF", "3 SERIES"]}
+    assert dvsa_names("Mercedes", "C-Class", known) == ("MERCEDES-BENZ", "C")
+    assert dvsa_names("vw", " golf ", known) == ("VOLKSWAGEN", "GOLF")
+    assert dvsa_names("BMW", "3-series", known) == ("BMW", "3 SERIES")
+    assert dvsa_names("Ford", "Unknown One", known) == ("FORD", "UNKNOWN ONE")

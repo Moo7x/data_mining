@@ -22,13 +22,24 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const el = (tag, className, html) => { const node = document.createElement(tag); if (className) node.className = className; if (html !== undefined) node.innerHTML = html; return node; };
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const in100 = (share) => Math.round(share * 100);
-const state = { sessionId: null, busy: false, lastPrompt: null };
+const state = { sessionId: null, busy: false, lastPrompt: null, retentionDays: null };
 
 // ---------------------------------------------------------------- API
+// A random id kept in this browser. The API lists saved cases for the browser that created them.
+const CLIENT = (() => {
+  let id = null;
+  try { id = localStorage.getItem("mot-client"); } catch (_) { /* storage can be blocked */ }
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("mot-client", id); } catch (_) { /* the id then lasts until the page is closed */ }
+  }
+  return id;
+})();
+const HEADERS = { "Content-Type": "application/json", "X-Client-Id": CLIENT };
 async function api(path, options = {}) {
-  const response = await fetch(API + path, { headers: { "Content-Type": "application/json" }, ...options });
+  const response = await fetch(API + path, { headers: HEADERS, ...options });
   if (!response.ok) throw new Error(await failureMessage(response));
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 async function failureMessage(response) {
   try {
@@ -138,12 +149,15 @@ $("#car-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target, data = Object.fromEntries(new FormData(form)), error = $("#form-error");
   error.hidden = true;
-  if (!form.checkValidity()) { error.textContent = "Fill in the make, the model, the date of first registration and the mileage."; error.hidden = false; return; }
+  if (!form.checkValidity()) { error.textContent = "Fill in the make, the model, the date of first registration and the mileage. Engine size is 500 to 8,000 cc and the garage postcode is its first one or two letters."; error.hidden = false; form.querySelector(".more").open = true; return; }
+  const engine = data.engine_cc ? Number(data.engine_cc) : null, area = (data.postcode_area || "").trim().toUpperCase(), advisories = data.advisories === "" ? null : Number(data.advisories);
   const fuel = segmentValue("fuel"), previous = segmentValue("previous");
   if (event.submitter && event.submitter.dataset.mode === "estimate") {
     const body = { vehicle: { make: data.make.trim(), model: data.model.trim(), fuel, first_use_date: data.first_use_date, mileage: Number(data.mileage) } };
     if (data.test_date) body.vehicle.test_date = data.test_date;
-    if (previous !== "Not known") body.previous_test = { result: previous === "Passed" ? "pass" : "fail" };
+    if (engine && fuel !== "Electric") body.vehicle.engine_cc = engine;
+    if (area) body.vehicle.postcode_area = area;
+    if (previous !== "Not known") body.previous_test = { result: previous === "Passed" ? "pass" : "fail", ...(advisories !== null ? { advisories } : {}) };
     event.submitter.disabled = true;
     try { showEstimate(await api("/predict", { method: "POST", body: JSON.stringify(body) }), body.vehicle); }
     catch (problem) { error.textContent = problem.message === "Failed to fetch" ? UNAVAILABLE : problem.message; error.hidden = false; }
@@ -153,7 +167,9 @@ $("#car-form").addEventListener("submit", async (event) => {
   const registered = new Date(data.first_use_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const parts = [`My car is a ${data.make.trim()} ${data.model.trim()}, ${fuel.toLowerCase()}, first registered on ${registered}, with ${Number(data.mileage).toLocaleString("en-GB")} miles.`];
   if (data.test_date) parts.push(`The MOT is on ${new Date(data.test_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`);
-  if (previous !== "Not known") parts.push(`It ${previous.toLowerCase()} its last MOT.`);
+  if (engine && fuel !== "Electric") parts.push(`The engine size is ${engine} cc.`);
+  if (area) parts.push(`The test centre's postcode starts with ${area}.`);
+  if (previous !== "Not known") parts.push(`At its last MOT it ${previous.toLowerCase()} at the first attempt${advisories !== null ? `, with ${advisories} advisory note${advisories === 1 ? "" : "s"}` : ""}.`);
   parts.push("How likely is it to fail and what should I check? Please make a checklist PDF.");
   send(parts.join(" "));
 });
@@ -161,6 +177,21 @@ $("#car-form").addEventListener("submit", async (event) => {
 // ---------------------------------------------------------------- conversation
 const thread = $("#thread");
 const scrollDown = () => { thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" }); };
+
+// A pointer that shows when part of the conversation, usually the checklist, is below the visible area.
+const jump = $("#jump");
+const checklistBelow = () => {
+  const list = [...thread.querySelectorAll(".checklist")].pop();
+  return list && list.getBoundingClientRect().top > thread.getBoundingClientRect().bottom - 60 ? list : null;
+};
+function updateJump() {
+  jump.hidden = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  jump.firstElementChild.textContent = checklistBelow() ? "Checklist below" : "More below";
+}
+thread.addEventListener("scroll", updateJump, { passive: true });
+new MutationObserver(updateJump).observe(thread, { childList: true, subtree: true });
+window.addEventListener("resize", updateJump);
+jump.addEventListener("click", () => { const list = checklistBelow(); if (list) list.scrollIntoView({ behavior: "smooth", block: "start" }); else scrollDown(); });
 
 SUGGESTIONS.forEach((item) => {
   const button = el("button", "suggestion", `<b>${escapeHtml(item.title)}</b><span>${escapeHtml(item.note)}</span>`);
@@ -199,7 +230,7 @@ async function send(text) {
   const steps = working.querySelector(".steps"), labels = [], started = performance.now();
   let reply = null, failure = null;
   try {
-    const response = await fetch(API + "/agent/stream", { method: "POST", headers: { "Content-Type": "application/json" },
+    const response = await fetch(API + "/agent/stream", { method: "POST", headers: HEADERS,
       body: JSON.stringify({ message: text, session_id: state.sessionId }) });
     if (!response.ok) throw new Error(await failureMessage(response));
     const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = "";
@@ -333,7 +364,14 @@ async function refreshCases() {
       const button = el("button", "case", `<b>${escapeHtml(titleCase(item.vehicle.make))} ${escapeHtml(titleCase(item.vehicle.model))}</b>` +
         `<span class="num">${in100(item.prediction.fail_probability)}<small>in 100</small></span><small>${when} · ${escapeHtml(item.prediction.risk_band)} risk${item.report ? " · PDF" : ""}</small>`);
       button.type = "button"; button.addEventListener("click", () => openCase(item.case_id));
-      list.append(button);
+      // deleting takes two clicks: the first asks, the second deletes
+      const remove = el("button", "case-delete", "Delete"); remove.type = "button";
+      remove.addEventListener("click", async () => {
+        if (!remove.classList.contains("sure")) { remove.classList.add("sure"); remove.textContent = "Delete for good?"; setTimeout(() => { remove.classList.remove("sure"); remove.textContent = "Delete"; }, 4000); return; }
+        try { await api(`/cases/${item.case_id}`, { method: "DELETE" }); toast("Case deleted"); refreshCases(); } catch (problem) { toast(problem.message); }
+      });
+      const row = el("div", "case-row"); row.append(button, remove);
+      list.append(row);
     });
   } catch (_) { /* the status pill already shows the service is down */ }
 }
@@ -376,7 +414,7 @@ $("#open-about").addEventListener("click", async () => {
   body.innerHTML = stats +
     `<p>The model knows the kind of car, its age and mileage, and the last MOT if you give it. It does not know the condition of your car today, so read the figure as how cars like yours have done.</p>` +
     `<h3>The rules</h3><p>What the tester checks is quoted from the MOT inspection manual, the Getting an MOT guide and Car parts checked at an MOT, as published on GOV.UK. Each statement names its section, and the wording is checked against that section before it is shown. When the documents do not cover a question, the advisor says so.</p>` +
-    `<h3>Your information</h3><p>Messages and saved cases are stored so that checklists can be opened again. Registration numbers, email addresses and phone numbers are removed before a message is stored or sent to the language model. Saved cases are visible to everyone using this installation.</p>` +
+    `<h3>Your information</h3><p>Messages and saved cases are stored so that checklists can be opened again. Registration numbers in the current format, email addresses and mobile phone numbers are removed before a message is stored or sent to the language model. Other personal details, such as a name or an address, are not recognised, so leave them out. Saved cases are listed only in the browser that created them, and each can be deleted in the Saved cases panel.${state.retentionDays ? ` Messages and conversation history are deleted after ${state.retentionDays} days.` : ""}</p>` +
     `<h3>Data</h3><p>DVSA anonymised MOT test data and GOV.UK documents, Open Government Licence v3.0. A student project, not an official DVSA service.</p>`;
   open($("#about-modal"));
 });
@@ -388,6 +426,15 @@ $("#open-about").addEventListener("click", async () => {
     const health = await api("/health");
     status.className = "status up"; status.querySelector("span").textContent = "Online";
     status.title = `${health.knowledge_base_chunks} manual sections indexed, database ${health.database}`;
+    state.retentionDays = health.retention_days || null;
   } catch (_) { status.className = "status down"; status.querySelector("span").textContent = "Offline"; status.title = UNAVAILABLE; }
   refreshCases();
+  // makes and models the model knows, offered as suggestions so that names are spelled as in the data
+  try {
+    const names = await api("/vehicle-names"), form = $("#car-form");
+    const fill = (list, values) => { list.innerHTML = values.slice(0, 400).map((value) => `<option value="${escapeHtml(value)}">`).join(""); };
+    fill($("#makes"), Object.keys(names));
+    const models = () => fill($("#models"), names[form.elements.make.value.trim().toUpperCase()] || []);
+    form.elements.make.addEventListener("input", models); models();
+  } catch (_) { /* the form works without suggestions */ }
 })();

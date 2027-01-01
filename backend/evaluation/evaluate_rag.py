@@ -42,9 +42,9 @@ Is every factual statement in the answer supported by the passages?
 Reply with JSON only: {{"verdict": "supported" | "partly" | "unsupported", "unsupported_statements": ["..."]}}"""
 
 
-def judge_answer(judge, rag, result):
+def judge_answer(judge, result):
     by_number = {s["number"]: s for s in result["sources"]}
-    documents = rag.retrieve(result["question"])
+    documents = result["documents"]
     passages = "\n\n".join(f"[{n}] {documents[n - 1].content}" for n in by_number if n <= len(documents))
     reply = judge.run(messages=[ChatMessage.from_user(JUDGE_PROMPT.format(passages=passages, answer=result["answer"]))])
     text = reply["replies"][0].text.strip().removeprefix("```json").removesuffix("```").strip()
@@ -58,19 +58,20 @@ def evaluate_model(model, items, judge, verify=False):
     rag = RagPipeline(generator=make_generator(model), verify=verify)
     rows = []
     for item in items:
-        result = rag.answer(item["question"])
+        result = rag.answer(item["question"], keep_documents=True)
         answerable = bool(item["expected"])
         row = {"id": item["id"], "question": item["question"], "answerable": answerable,
                "answered": result["answered"], "answer": result["answer"],
                "cited_sections": "; ".join(s["section"] for s in result["sources"]),
-               "seconds": result.get("seconds"), "tokens": result["usage"].get("total_tokens", 0)}
+               "seconds": result.get("seconds"), "tokens": result["usage"].get("total_tokens", 0),
+               "restated_as": result.get("restated_as", "")}
         if answerable and result["answered"]:
-            documents = rag.retrieve(item["question"])
+            documents = result["documents"]
             cited = [documents[s["number"] - 1] for s in result["sources"] if s["number"] <= len(documents)]
             row["expected_section_cited"] = any(is_expected(d.meta, item["expected"]) for d in cited)
             if item.get("answer_contains"):
                 row["key_fact_present"] = all(token in result["answer"] for token in item["answer_contains"])
-            verdict = judge_answer(judge, rag, result)
+            verdict = judge_answer(judge, result)
             row["faithfulness"] = verdict["verdict"]
             row["unsupported"] = "; ".join(verdict.get("unsupported_statements", []))
         rows.append(row)
@@ -101,9 +102,12 @@ def main():
     parser.add_argument("--verify", action="store_true", help="run the answer verification pass")
     parser.add_argument("--questions", default="rag_questions.json",
                         help="question file in this folder: the design set, rag_questions_holdout.json or rag_questions_nearmiss.json")
+    parser.add_argument("--ids", nargs="+", help="evaluate only these questions and replace their rows in the stored results")
     args = parser.parse_args()
 
     items = json.loads((BASE / args.questions).read_text(encoding="utf-8"))["questions"]
+    if args.ids:
+        items = [item for item in items if item["id"] in args.ids]
     RESULTS.mkdir(exist_ok=True)
     tag = "" if args.questions == "rag_questions.json" else "_" + Path(args.questions).stem.replace("rag_questions_", "")
 
@@ -112,7 +116,12 @@ def main():
     for model in args.models:
         frame = evaluate_model(model, items, judge, verify=args.verify)
         label = model + (" + verification" if args.verify else "")
-        frame.to_csv(RESULTS / f"answers{tag}_{label.replace(' ', '')}.csv", index=False)
+        path = RESULTS / f"answers{tag}_{label.replace(' ', '')}.csv"
+        if args.ids:
+            stored = pd.read_csv(path)
+            order = list(stored["id"])
+            frame = pd.concat([stored[~stored["id"].isin(args.ids)], frame]).set_index("id").loc[order].reset_index()
+        frame.to_csv(path, index=False)
         summaries.append(summarise(label, frame))
         faithfulness = frame["faithfulness"].fillna("supported") if "faithfulness" in frame else "supported"
         problems = frame[(frame["answerable"] != frame["answered"]) | (faithfulness != "supported")]

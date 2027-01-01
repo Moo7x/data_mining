@@ -1,0 +1,19 @@
+name: knowledge base
+
+# Once a week, ask GOV.UK whether any indexed page has changed since it was downloaded.
+# The job fails when one has, which shows in the repository and sends an email to its owner.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare page dates with GOV.UK
+        run: python scripts/check_knowledge_base.py

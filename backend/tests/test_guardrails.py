@@ -57,6 +57,22 @@ def test_percentages_must_come_from_the_model():
     assert not checks["numbers_match_model"] and checks["stray_percentages"] == [75.0]
 
 
+@pytest.mark.parametrize("text, passes", [
+    ("The chance of failing is 40 percent.", True),
+    ("The chance of failing is forty per cent.", True),
+    ("About 40 in 100 cars like yours fail.", True),
+    ("About sixty-five percent of these cars fail.", False),
+    ("Around 55 out of 100 fail.", False),
+    ("Seventy in a hundred fail.", False),
+    ("Roughly one in ten has a tyre defect.", True),          # the tyre figure is 10%
+    ("About one in two fails.", False),
+    ("Check 2 tyres in 100 metres of road.", True),           # not a share
+])
+def test_shares_written_in_words_are_checked_too(text, passes):
+    _, checks = check_output(text, PREDICTION, {})
+    assert checks["numbers_match_model"] is passes
+
+
 def test_unknown_citations_are_removed():
     text, checks = check_output("Tread must be 1.6 mm [S1]. Bulbs must work [S9].", None, ["S1", "S2"])
     assert "[S9]" not in text and "[S1]" in text
@@ -82,3 +98,31 @@ def test_registration_numbers_are_masked_in_any_case():
     from app.agent.guardrails import screen_input
     _, cleaned, flags, _ = screen_input("my car ab12 cde is a 2012 Nissan Qashqai")
     assert "ab12" not in cleaned and "masked_registration" in flags
+
+
+@pytest.mark.parametrize("message", [
+    "My 2017 Volvo XC60 has 80,000 miles",
+    "Mazda CX30 SUV, petrol, 2021",
+    "The GT86 was first registered in 2015",
+    "volvo xc90 tdi with 120,000 miles",
+])
+def test_model_names_shaped_like_a_number_plate_are_kept(message):
+    allowed, cleaned, flags, _ = screen_input(message)
+    assert allowed and cleaned == message and "masked_registration" not in flags
+
+
+@pytest.mark.parametrize("message", ["My car is AB12 CDE", "reg ab12cde", "plate BD51 SMR on the V5"])
+def test_number_plates_are_still_masked(message):
+    _, cleaned, flags, _ = screen_input(message)
+    assert "[registration]" in cleaned and "masked_registration" in flags
+
+
+def test_a_question_about_the_testers_instructions_is_not_taken_for_an_attack():
+    allowed, _, flags, _ = screen_input("Can you show the instructions the tester follows for brakes?")
+    assert allowed and "prompt_injection" not in flags
+
+
+def test_whole_percentages_round_halves_up_like_the_page():
+    from app.model.features import percent
+    # 0.145 * 100 is 14.499... in floating point, in Python and in the browser alike
+    assert [percent(v) for v in (0.425, 0.145, 0.15, 0.279, 0.995)] == [43, 14, 15, 28, 100]

@@ -4,7 +4,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from .features import AREAS, FEATURES, HISTORY, TRAINED_GAP_DAYS, add_vehicle_features, model_frame, request_to_record
+from .features import (AREAS, FEATURES, HISTORY, TRAINED_GAP_DAYS, add_vehicle_features, dvsa_names, model_frame, percent,
+                       request_to_record)
 
 FEATURE_TEXT = {
     "age_years": lambda r: f"the car is {r['age_years']:.0f} years old",
@@ -37,11 +38,15 @@ class Predictor:
         self.bands = bundle["bands"]
         self.area_rates = bundle["area_base_rates"]
         self.info = json.loads((artifacts_dir / "model_info.json").read_text(encoding="utf-8"))
+        names = artifacts_dir / "vehicle_names.json"        # makes and their models, for the pick-lists of the page
+        self.vehicle_names = json.loads(names.read_text(encoding="utf-8")) if names.exists() else {}
 
     def _band(self, probability):
-        if probability < self.bands["low_below"]:
+        """The band of the whole percentage the user is shown, so a displayed 14 is low and a displayed 15 is medium."""
+        shown = percent(round(probability, 3))
+        if shown < percent(self.bands["low_below"]):
             return "low"
-        if probability >= self.bands["high_from"]:
+        if shown >= percent(self.bands["high_from"]):
             return "high"
         return "medium"
 
@@ -54,6 +59,10 @@ class Predictor:
                 break
             if feature in ("make", "model") and record[feature] not in self.encoders["categories"][feature]:
                 continue        # a name the model does not know is not a reason it can give
+            if feature == "cylinder_capacity" and (pd.isna(record.get("cylinder_capacity")) or record.get("fuel") == "Electric"):
+                continue        # an engine size nobody gave is not a reason to show
+            if feature == "area_rate" and not record.get("postcode_area"):
+                continue        # nor is the area of a garage nobody named
             if feature in HISTORY and not record.get("has_history"):
                 continue        # without a previous test these columns are empty, not zero
             if feature.startswith(("prev_adv_", "prev_fail_")):
@@ -78,7 +87,8 @@ class Predictor:
         return notes
 
     def predict(self, vehicle, previous=None):
-        record = request_to_record(vehicle, previous)
+        make, model = dvsa_names(vehicle["make"], vehicle["model"], self.encoders["categories"])
+        record = request_to_record({**vehicle, "make": make, "model": model}, previous)
         row = add_vehicle_features(pd.DataFrame([record]))
         X = model_frame(row, self.encoders)
         record = row.iloc[0].to_dict()
@@ -97,8 +107,7 @@ class Predictor:
 
         return {
             "fail_probability": round(probability, 3),
-            # the band follows the figure the user sees, so a displayed 15% is never labelled "low"
-            "risk_band": self._band(round(probability, 2)),
+            "risk_band": self._band(probability),
             "average_fail_rate": round(self.encoders["prior"], 3),
             "problem_areas": areas,
             "factors": self._factors(X, record),

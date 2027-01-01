@@ -1,0 +1,92 @@
+{
+ "description": "Answerable questions in drivers' slang, written on 1 January 2027 before the answer prompt was changed to handle everyday wording. No glossary entry was added from these questions.",
+ "questions": [
+  {
+   "id": "s01",
+   "question": "My front tyres are down to the canvas on the inside edge. Is that a fail?",
+   "expected": [
+    "5.2.3"
+   ]
+  },
+  {
+   "id": "s02",
+   "question": "The car pulls hard to the left when I brake. Is that an MOT fail?",
+   "expected": [
+    "1.2.1",
+    "1.2.2"
+   ]
+  },
+  {
+   "id": "s03",
+   "question": "The engine management light is on. Will the car fail?",
+   "expected": [
+    "8.2.1",
+    "8.2.2"
+   ]
+  },
+  {
+   "id": "s04",
+   "question": "My indicators are flashing really fast. Does that fail?",
+   "expected": [
+    "4.4.4"
+   ]
+  },
+  {
+   "id": "s05",
+   "question": "There's a stone chip in the windscreen right in my line of sight. Is it a fail?",
+   "expected": [
+    "3.2",
+    "3.1"
+   ]
+  },
+  {
+   "id": "s06",
+   "question": "A letter on my number plate is peeling off. Is that a problem?",
+   "expected": [
+    "0.1"
+   ]
+  },
+  {
+   "id": "s07",
+   "question": "The back box is hanging off its brackets. Will it fail?",
+   "expected": [
+    "6.1.2"
+   ]
+  },
+  {
+   "id": "s08",
+   "question": "The handbrake lever comes up really high before it bites. Is that a fail?",
+   "expected": [
+    "1.1.6"
+   ]
+  },
+  {
+   "id": "s09",
+   "question": "The airbag light stays on all the time. Will it fail?",
+   "expected": [
+    "7.1.6"
+   ]
+  },
+  {
+   "id": "s10",
+   "question": "There's a knock from a worn ball joint at the front. Is that a fail?",
+   "expected": [
+    "5.3.4"
+   ]
+  },
+  {
+   "id": "s11",
+   "question": "One of my dipped beams has gone. Is that a fail?",
+   "expected": [
+    "4.1.1"
+   ]
+  },
+  {
+   "id": "s12",
+   "question": "My diesel is kicking out black smoke when I rev it. Is that a fail?",
+   "expected": [
+    "8.2.2"
+   ]
+  }
+ ]
+}

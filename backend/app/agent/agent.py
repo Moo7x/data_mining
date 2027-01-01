@@ -27,7 +27,7 @@ Tools
 
 How to handle a request
 0. You only deal with the MOT test and with preparing a car for it. If the request is about anything else (a poem, a story, code, a translation, general knowledge, another kind of advice), call no tool and reply with exactly OUT_OF_SCOPE and nothing else.
-1. Advice about a particular car needs its make, model, fuel, date or year of first registration and mileage. Use details given earlier in the conversation. If one of these is still missing, ask for it and stop. Never guess vehicle details.
+1. Advice about a particular car needs its make, model, fuel, date or year of first registration and mileage. Use details given earlier in the conversation. The mileage is in miles: if the user gives kilometres, multiply by 0.621 and tell the user the figure in miles you used. If one of these is still missing, ask for it and stop. Never guess vehicle details.
 2. Call predict_mot_risk once. Then call search_mot_manual, passing the area, for the three areas with the highest probability and for any other area the user says had advisories or failures at the last MOT.
 3. Call save_case with a checklist of concrete checks taken from the retrieved passages, each item starting with the passage id.
 4. After save_case has returned, call create_checklist_pdf if the user asked for a checklist, a printable or downloadable list, a report or a PDF. Call create_mot_reminder if the user gave the test date and asked to be reminded. Do not call either of them otherwise.
@@ -88,7 +88,7 @@ class AdvisorAgent:
                     self.database.update_case(ctx.case_id, {"checklist": items})
         return text, removed
 
-    def run(self, message, session_id=None, on_step=None):
+    def run(self, message, session_id=None, on_step=None, owner=None):
         started = time.time()
         session_id = session_id or uuid.uuid4().hex
         allowed, cleaned, flags, refusal = screen_input(message)
@@ -104,7 +104,7 @@ class AdvisorAgent:
                 logger.warning("could not write the interaction to the database")
             return response
 
-        ctx = RequestContext(on_step=on_step)
+        ctx = RequestContext(on_step=on_step, owner=owner)
         usage = {"prompt_tokens": 0, "completion_tokens": 0}
         try:
             past = self.database.history(session_id)

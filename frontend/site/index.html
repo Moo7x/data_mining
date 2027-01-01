@@ -103,8 +103,9 @@
 
       <form class="car-form" id="car-form" novalidate>
         <div class="row">
-          <label>Make<input name="make" value="Ford" maxlength="40" required></label>
-          <label>Model<input name="model" value="Fiesta" maxlength="60" required></label>
+          <label>Make<input name="make" value="Ford" maxlength="40" list="makes" autocomplete="off" required></label>
+          <label>Model<input name="model" value="Fiesta" maxlength="60" list="models" autocomplete="off" required></label>
+          <datalist id="makes"></datalist><datalist id="models"></datalist>
         </div>
         <fieldset>
           <legend>Fuel</legend>
@@ -117,12 +118,20 @@
           <label>Mileage<input name="mileage" type="number" min="1" max="499999" step="1" value="82000" inputmode="numeric" required></label>
         </div>
         <fieldset>
-          <legend>Last MOT <span class="optional">(optional)</span></legend>
+          <legend title="A car that failed and passed after a repair or a retest counts as failed">Last MOT, first attempt <span class="optional">(optional)</span></legend>
           <div class="segmented" data-name="previous">
             <button type="button" class="on">Not known</button><button type="button">Passed</button><button type="button">Failed</button>
           </div>
         </fieldset>
         <label class="wide"><span>MOT date <span class="optional">(optional)</span></span><input name="test_date" type="date"></label>
+        <details class="more">
+          <summary>More details <span class="optional">(optional, they sharpen the estimate)</span></summary>
+          <div class="row three">
+            <label>Engine size, cc<input name="engine_cc" type="number" min="500" max="8000" step="1" inputmode="numeric" placeholder="1242"></label>
+            <label>Garage postcode<input name="postcode_area" maxlength="2" pattern="[A-Za-z]{1,2}" placeholder="M or SW" title="The first one or two letters of the test centre's postcode"></label>
+            <label>Advisories last MOT<input name="advisories" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="0"></label>
+          </div>
+        </details>
         <p class="form-error" id="form-error" role="alert" hidden></p>
         <div class="form-actions">
           <button class="primary" type="submit" data-mode="advice">Get advice and a checklist</button>
@@ -146,6 +155,7 @@
           </div>
         </div>
       </div>
+      <button class="jump" id="jump" type="button" hidden><span>More below</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg></button>
       <form class="composer" id="composer">
         <textarea id="prompt" rows="1" maxlength="600" placeholder="Describe your car, or ask about the MOT test" aria-label="Message"></textarea>
         <button class="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
@@ -156,7 +166,7 @@
 
   <aside class="drawer" id="cases-drawer" aria-label="Saved cases" hidden>
     <div class="drawer-head"><h2>Saved cases</h2><button class="icon" data-close type="button" aria-label="Close">&times;</button></div>
-    <p class="drawer-note">Checklists the advisor saved. Everyone using this installation sees the same list.</p>
+    <p class="drawer-note">Checklists the advisor saved from this browser. Delete removes one for good.</p>
     <div class="drawer-body" id="cases-list"></div>
   </aside>
 

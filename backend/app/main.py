@@ -6,7 +6,9 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from typing import Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
@@ -48,8 +50,14 @@ app = FastAPI(
 
 
 # The page runs in the browser and is served from another origin, so that origin is allowed explicitly.
-app.add_middleware(CORSMiddleware, allow_origins=list(settings.frontend_origins), allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type"], expose_headers=["Content-Disposition", "Retry-After"])
+app.add_middleware(CORSMiddleware, allow_origins=list(settings.frontend_origins), allow_methods=["GET", "POST", "DELETE"],
+                   allow_headers=["Content-Type", "X-Client-Id"], expose_headers=["Content-Disposition", "Retry-After"])
+
+
+def client_id(x_client_id: Optional[str] = Header(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$")):
+    """A random id the page keeps in the browser. Saved cases are listed for, and can be deleted by,
+    the browser that created them. It identifies a browser, not a person, and is not a login."""
+    return x_client_id
 
 
 def _log(action, *args, **kwargs):
@@ -69,6 +77,7 @@ def health(request: Request):
         "model_version": state.predictor.info["version"],
         "knowledge_base_chunks": state.rag.store.count_documents(),
         "database": "up" if state.database.ping() else "down",
+        "retention_days": settings.retention_days,
     }
 
 
@@ -76,6 +85,12 @@ def health(request: Request):
 def model_info(request: Request):
     """Training data, features and test results of the model being served."""
     return request.app.state.predictor.info
+
+
+@app.get("/vehicle-names", tags=["prediction"])
+def vehicle_names(request: Request):
+    """Makes and models the model knows, in the spelling of the DVSA data. The page offers them as suggestions."""
+    return request.app.state.predictor.vehicle_names
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["prediction"])
@@ -113,20 +128,21 @@ def ask(body: Question, request: Request):
 
 @app.post("/agent", response_model=AgentResponse, tags=["agent"],
           dependencies=[Depends(rate_limit), Depends(within_budget)], responses=LIMITS)
-def agent(body: AgentRequest, request: Request):
+def agent(body: AgentRequest, request: Request, owner: Optional[str] = Depends(client_id)):
     """Send a request to the agent. It decides which tools to call and returns the answer with its evidence."""
-    return request.app.state.agent.run(body.message, body.session_id)
+    return request.app.state.agent.run(body.message, body.session_id, owner=owner)
 
 
 @app.post("/agent/stream", tags=["agent"], dependencies=[Depends(rate_limit), Depends(within_budget)], responses=LIMITS)
-def agent_stream(body: AgentRequest, request: Request):
+def agent_stream(body: AgentRequest, request: Request, owner: Optional[str] = Depends(client_id)):
     """The same request as /agent, answered as a stream of JSON lines: one `step` line each time
     the agent starts a tool, then one `result` line holding the /agent response."""
     advisor, events = request.app.state.agent, queue.Queue()
 
     def work():
         try:
-            result = advisor.run(body.message, body.session_id, on_step=lambda step: events.put({"type": "step", **step}))
+            result = advisor.run(body.message, body.session_id, on_step=lambda step: events.put({"type": "step", **step}),
+                                 owner=owner)
             events.put({"type": "result", "data": AgentResponse(**result).model_dump(mode="json")})
         except Exception as error:
             logger.error("agent stream failed: %s", type(error).__name__)
@@ -160,9 +176,10 @@ def stats(request: Request):
 
 
 @app.get("/cases", tags=["cases"])
-def list_cases(request: Request, limit: int = Query(default=20, ge=1, le=100)):
-    """Cases saved by the agent, most recent first. All users of one installation share them."""
-    return request.app.state.database.recent_cases(limit)
+def list_cases(request: Request, limit: int = Query(default=20, ge=1, le=100), owner: Optional[str] = Depends(client_id)):
+    """Cases saved by the agent, most recent first: those of the calling browser when it sends its
+    X-Client-Id header, otherwise those created without one."""
+    return request.app.state.database.recent_cases(limit, owner=owner)
 
 
 @app.get("/cases/{case_id}", tags=["cases"])
@@ -172,6 +189,14 @@ def get_case(case_id: str, request: Request):
     if not case:
         raise HTTPException(status_code=404, detail="case not found")
     return case
+
+
+@app.delete("/cases/{case_id}", status_code=204, tags=["cases"])
+def delete_case(case_id: str, request: Request, owner: Optional[str] = Depends(client_id)):
+    """Delete a saved case with its checklist, file links and reminder. Only the browser that created it can."""
+    if not request.app.state.database.delete_case(case_id, owner=owner):
+        raise HTTPException(status_code=404, detail="case not found")
+    return Response(status_code=204)
 
 
 def _download(content, media_type, filename):

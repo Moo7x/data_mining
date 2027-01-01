@@ -2,9 +2,9 @@
 
 The notebook fits the encoders on the training data and stores them next to
 the model, and the API builds the same columns from a single request with the
-functions below. One column is not prepared identically: a missing engine size
-was filled per make and model in the training month, and is filled with the
-overall training median here (see section 10 of the notebook).
+functions below. A missing engine size is filled the same way in both places:
+0 for an electric car, otherwise the median of the same make and model in the
+training month, otherwise the overall median.
 """
 
 from datetime import date
@@ -67,7 +67,15 @@ def fit_encoders(train):
         "prior": prior,
         "area_rate": {k: float(v) for k, v in area_rate.items()},
         "engine_median": float(engine["cylinder_capacity"].median()),
+        "engine_by_model": engine_medians(train),
     }
+
+
+def engine_medians(tests, min_rows=5):
+    """Median engine size per make and model, for filling a missing value."""
+    engine = tests[tests["cylinder_capacity"] > 0]
+    stats = engine.groupby(engine["make"].astype(str) + " " + engine["model"].astype(str))["cylinder_capacity"].agg(["median", "count"])
+    return {name: float(value) for name, value in stats.loc[stats["count"] >= min_rows, "median"].items()}
 
 
 def model_frame(df, encoders):
@@ -78,8 +86,9 @@ def model_frame(df, encoders):
     X["has_history"] = X["has_history"].fillna(0)
 
     electric = df["fuel"] == "Electric"
-    X.loc[electric & X["cylinder_capacity"].isna(), "cylinder_capacity"] = 0
-    X["cylinder_capacity"] = X["cylinder_capacity"].fillna(encoders["engine_median"])
+    X.loc[electric, "cylinder_capacity"] = 0          # as in the cleaning step: the value does not apply to them
+    usual = (df["make"].astype(str) + " " + df["model"].astype(str)).map(encoders.get("engine_by_model", {}))
+    X["cylinder_capacity"] = X["cylinder_capacity"].fillna(usual.astype(float)).fillna(encoders["engine_median"])
 
     areas = df["postcode_area"] if "postcode_area" in df else pd.Series(np.nan, index=df.index)
     X["area_rate"] = areas.map(encoders["area_rate"]).astype(float).fillna(encoders["prior"])
@@ -88,6 +97,31 @@ def model_frame(df, encoders):
         levels = encoders["categories"][column]
         X[column] = pd.Categorical(df[column].where(df[column].isin(levels)), categories=levels)
     return X[FEATURES]
+
+
+# How people write a make, against the spelling in the DVSA data.
+MAKE_ALIASES = {"VW": "VOLKSWAGEN", "MERCEDES": "MERCEDES-BENZ", "MERCEDES BENZ": "MERCEDES-BENZ", "MERC": "MERCEDES-BENZ",
+                "LANDROVER": "LAND ROVER", "ROLLS-ROYCE": "ROLLS ROYCE", "ALFA": "ALFA ROMEO", "CHEVY": "CHEVROLET",
+                "CITRO\u00cbN": "CITROEN", "\u0160KODA": "SKODA"}
+
+
+def dvsa_names(make, model, categories):
+    """The make and model as the DVSA data spells them, where the typed name can be matched.
+    "Mercedes C-Class" is MERCEDES-BENZ C in the data, "3-series" is 3 SERIES."""
+    make = " ".join(str(make).upper().split())
+    model = " ".join(str(model).upper().split())
+    make = MAKE_ALIASES.get(make, make)
+    if model not in categories["model"]:
+        bare = model.replace("-CLASS", "").replace(" CLASS", "").strip()
+        for variant in (bare, model.replace("-", " "), model.replace(" ", "-"), model.replace(" ", "").replace("-", "")):
+            if variant and variant in categories["model"]:
+                return make, variant
+    return make, model
+
+
+def percent(share):
+    """A share as the whole percentage shown to the user. Halves round up, as in the web page."""
+    return int(share * 100 + 0.5)
 
 
 TRAINED_GAP_DAYS = (300, 430)   # the training pairs lie between 336 and 394 days apart

@@ -10,6 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from fpdf import FPDF
 
+from ..model.features import percent
+
 BAND_TEXT = {"low": "Low risk", "medium": "Medium risk", "high": "High risk"}
 DISCLAIMER = ("This is a statistical estimate based on past MOT results of similar cars. "
               "It is not an inspection of your car and does not guarantee a pass or a fail.")
@@ -50,11 +52,11 @@ def build_checklist_pdf(case):
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 8, "Estimated risk", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, f"Chance of not passing at the first attempt: {prediction['fail_probability']:.0%} "
-                   f"({BAND_TEXT[prediction['risk_band']]}; average for all cars {prediction['average_fail_rate']:.0%})",
+    pdf.cell(0, 6, f"Chance of not passing at the first attempt: {percent(prediction['fail_probability'])}% "
+                   f"({BAND_TEXT[prediction['risk_band']]}; average for all cars {percent(prediction['average_fail_rate'])}%)",
              new_x="LMARGIN", new_y="NEXT")
     for area in prediction["problem_areas"][:3]:
-        pdf.cell(0, 6, _latin(f"  - {area['label']}: {area['probability']:.0%} (typical {area['typical']:.0%})"),
+        pdf.cell(0, 6, _latin(f"  - {area['label']}: {percent(area['probability'])}% (typical {percent(area['typical'])}%)"),
                  new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 

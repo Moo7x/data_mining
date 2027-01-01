@@ -12,7 +12,7 @@ class FakeDatabase:
     def __init__(self):
         self.cases = {}
 
-    def save_case(self, case):
+    def save_case(self, case, owner=None):
         case_id = f"C-{len(self.cases) + 1:08d}"
         self.cases[case_id] = {"case_id": case_id, "created_at": date.today(), **case}
         return case_id

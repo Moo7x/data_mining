@@ -66,6 +66,8 @@ All settings are environment variables. The first two are required.
 | `OPENAI_MODEL` | `gpt-5.4-mini-2026-03-17` | Model used for answers and the agent |
 | `RAG_TOP_K` | `8` | Passages retrieved for a question |
 | `RAG_VERIFY` | `true` | Second pass that removes statements the cited passages do not support |
+| `RAG_REWRITE` | `true` | When the passages seem not to answer, restate the question in the manual's terms and search once more |
+| `RETENTION_DAYS` | `90` | Days after which stored messages, conversation history and logged predictions are deleted; `0` keeps them |
 | `REQUESTS_PER_MINUTE` | `30` | Limit per client on the endpoints that call the language model |
 | `DAILY_TOKEN_BUDGET` | `2000000` | Tokens the language model may use per day; `0` switches the limit off |
 | `API_PUBLIC_URL` | `http://localhost:8000` | Where the browser reaches the API (frontend container) |
@@ -84,7 +86,7 @@ The published ports are bound to `127.0.0.1`. There are no user accounts: everyo
 | `POST /agent` | One turn of the advisor; returns the answer, tools used, sources, actions and checks |
 | `POST /agent/stream` | The same request as a stream of JSON lines: one line per step while the agent works, then the result |
 | `GET /stats` | Logged requests, blocked inputs, tool calls, response times, tokens used and estimated cost |
-| `GET /cases`, `GET /cases/{id}` | Saved cases |
+| `GET /cases`, `GET /cases/{id}`, `DELETE /cases/{id}` | Saved cases. The page sends a random `X-Client-Id` header; cases are listed for, and can be deleted by, the browser that created them |
 | `GET /cases/{id}/checklist.pdf`, `GET /cases/{id}/reminder.ics` | Files of a saved case, built when requested |
 
 Example:
@@ -109,9 +111,9 @@ Results on October 2025, which the model never saw:
 | Logistic regression | 0.694 | 0.461 | 0.185 |
 | LightGBM (served) | 0.710 | 0.483 | 0.182 |
 
-- Calibration: in every tenth of cars ordered by predicted risk, the mean prediction is within 2.1 percentage points of the observed failure rate in October (within 0.7 points on April validation data).
+- Calibration: in every tenth of cars ordered by predicted risk, the mean prediction is within 2.1 percentage points of the observed failure rate in October (within 0.7 points on April validation data, measured in 15 bins).
 - Risk bands: 10% of cars in the low band fail, 25% in the medium band and 49% in the high band.
-- Problem areas: eight separate classifiers rank the areas. For failed cars in October a real failure area is among the top three for 81%, against 77% when the same three areas are given to every car.
+- Problem areas: eight separate classifiers rank the areas. For cars that failed on at least one of the eight areas in October, a real failure area is among the top three for 81%, against 77% when the same three areas are given to every car.
 
 An AUC of 0.71 is moderate. The open data has no service history and no measure of condition, so the model separates groups of cars well and cannot be sure about one car. The application shows a probability and a band and never a verdict.
 
@@ -128,6 +130,7 @@ python scripts/fetch_mot_data.py --year 2024 --results 04 10 --items 04 10 --ski
 - Chunking: one chunk per numbered subsection of the manual, split further at 350 words, with the heading path kept in the text and tables flattened to lines. 280 chunks.
 - Embeddings: `BAAI/bge-small-en-v1.5`, run locally with ONNX. Vector store: Chroma. Framework: Haystack.
 - Query expansion: a glossary of 15 everyday words mapped to the manual's terms, for example handbrake to parking brake.
+- Second attempt: when the passages seem not to answer, the question is restated once in the manual's terms ("the back box is hanging off" becomes a query about an insecure exhaust silencer), searched again and answered from the new passages. A question that is not about a vehicle is not searched twice.
 - Generation: the model must cite passages as `[n]` and reply with a fixed marker when the passages do not contain the answer. An answer without a valid citation is rejected. A second pass rewrites the answer so that it keeps only what the cited passages support.
 
 Evaluation, in `backend/evaluation/` (intervals are 95% Wilson intervals):
@@ -136,13 +139,14 @@ Evaluation, in `backend/evaluation/` (intervals are 95% Wilson intervals):
 |---|---|
 | Retrieval, 36 design questions: expected section first / in the top three | 0.81 (0.65 to 0.90) / 1.00 |
 | Retrieval, 16 held-out questions written after the design was fixed | 0.81 (0.57 to 0.93) / 1.00 |
-| Answers, 36 design questions | 36 answered, 35 cite the expected section, 35 fully supported by their cited passages (judge model) |
-| Answers, 16 held-out questions | 13 answered, all 13 fully supported; 3 answerable questions declined |
-| Answers, 12 further questions in everyday wording | 12 answered, 11 cite the expected section, 11 fully supported |
+| Answers, 36 design questions | 36 answered, all cite the expected section, all 36 fully supported by their cited passages (judge model) |
+| Answers, 16 held-out questions | 14 answered, all 14 fully supported; 2 answerable questions declined |
+| Answers, 12 further questions in everyday wording | 12 answered, 11 cite the expected section, all 12 fully supported |
+| Answers, 12 questions in drivers' slang, written before the second search was added | 11 answered (8 before it), 10 fully supported |
 | Off-topic and manipulative questions declined | 10 of 10 |
 | Questions about the MOT that the documents do not answer, declined | 11 of 12 |
 
-What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36) is within what chance could produce on 36 questions. The three declined held-out questions use slang ("bald tyres", "exhaust is blowing", "spongy brake pedal") that the generator did not connect to the manual's wording, although the right section was retrieved; twelve further questions in everyday wording without such slang were all answered. Similarity scores do not separate answerable from unanswerable questions, so declining rests on the prompt and the citation check. The judge model was not compared with labels from a person.
+What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36) is within what chance could produce on 36 questions. The second search (a declined question is restated in the manual's terms and searched again) raised the answered questions outside the design set from 33 to 37 of 40 with none lost, which four gains cannot make statistically significant (exact McNemar p = 0.125). Three questions are still declined: "bald tyres", "spongy brake pedal" and "engine management light".
 
 Other set-ups tried and not kept: MiniLM and bge-base embeddings, BM25, hybrid search with rank fusion, coarser and finer chunks, two other language models. One level coarser chunks score higher at rank 1 (0.86 against 0.72 before the glossary), partly because a large chunk covers several expected sections at once; the subsection level was kept for its better top-three rate and its more precise citations. The comparison tables are in `backend/evaluation/results/`.
 
@@ -173,14 +177,14 @@ Evaluation: 22 scenarios, each run three times against the containers (full requ
 
 ```
 cd backend
-python -m pytest tests -q                              # 67 unit tests, no network needed
+python -m pytest tests -q                              # 85 unit tests, no network needed
 python -m evaluation.evaluate_retrieval                # retrieval on both question sets, free
 python -m evaluation.compare_retrievers                # retrieval set-ups, free
 python -m evaluation.evaluate_rag --verify             # answers, needs the API key
 python -m evaluation.evaluate_agent --runs 3           # agent, needs the running system and the API key
 ```
 
-The unit tests run on every push through GitHub Actions.
+The unit tests run on every push through GitHub Actions. A second workflow runs `scripts/check_knowledge_base.py` every week and fails when GOV.UK has changed one of the indexed pages.
 
 ## Layout
 
@@ -211,6 +215,6 @@ Contains public sector information licensed under the Open Government Licence v3
 ## Limits
 
 - The estimate describes cars like the one entered. It is not an inspection and not a promise of the result.
-- The data is anonymised, so a car cannot be looked up by registration; the owner types in the details. A missing engine size is filled per make and model in the training data and with the overall median when the model is served.
-- The index reflects the pages as downloaded; the date of each page is in `backend/knowledge_base/manifest.json`. Updating means running `scripts/fetch_knowledge_base.py` and rebuilding the image.
+- The data is anonymised, so a car cannot be looked up by registration; the owner types in the details. A missing engine size is filled with the median of the same make and model, in training and in the API alike (`scripts/add_engine_medians.py` stores the table with the model).
+- The index reflects the pages as downloaded; the date of each page is in `backend/knowledge_base/manifest.json`. `scripts/check_knowledge_base.py` lists the pages GOV.UK has changed since. Updating means running `scripts/fetch_knowledge_base.py` and rebuilding the image.
 - The rate limit is kept in memory and counts by client address, which is enough for one backend process on one machine.
