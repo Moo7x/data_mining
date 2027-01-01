@@ -138,10 +138,11 @@ Evaluation, in `backend/evaluation/` (intervals are 95% Wilson intervals):
 | Retrieval, 16 held-out questions written after the design was fixed | 0.81 (0.57 to 0.93) / 1.00 |
 | Answers, 36 design questions | 36 answered, 35 cite the expected section, 35 fully supported by their cited passages (judge model) |
 | Answers, 16 held-out questions | 13 answered, all 13 fully supported; 3 answerable questions declined |
+| Answers, 12 further questions in everyday wording | 12 answered, 11 cite the expected section, 11 fully supported |
 | Off-topic and manipulative questions declined | 10 of 10 |
 | Questions about the MOT that the documents do not answer, declined | 11 of 12 |
 
-What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36) is within what chance could produce on 36 questions. The three declined held-out questions use everyday words ("bald tyres", "exhaust is blowing", "spongy brake pedal") that the generator did not connect to the manual's wording, although the right section was retrieved. Similarity scores do not separate answerable from unanswerable questions, so declining rests on the prompt and the citation check. The judge model was not compared with labels from a person.
+What the numbers do not show: the glossary moves three design questions to rank 1 and none of the held-out ones, and the gain from the verification pass (32 to 35 of 36) is within what chance could produce on 36 questions. The three declined held-out questions use slang ("bald tyres", "exhaust is blowing", "spongy brake pedal") that the generator did not connect to the manual's wording, although the right section was retrieved; twelve further questions in everyday wording without such slang were all answered. Similarity scores do not separate answerable from unanswerable questions, so declining rests on the prompt and the citation check. The judge model was not compared with labels from a person.
 
 Other set-ups tried and not kept: MiniLM and bge-base embeddings, BM25, hybrid search with rank fusion, coarser and finer chunks, two other language models. One level coarser chunks score higher at rank 1 (0.86 against 0.72 before the glossary), partly because a large chunk covers several expected sections at once; the subsection level was kept for its better top-three rate and its more precise citations. The comparison tables are in `backend/evaluation/results/`.
 
